@@ -28,7 +28,7 @@ public class ReaderActivity extends Activity {
     private final ArrayList<Integer> starts = new ArrayList<>();
     private final ArrayList<String> headings = new ArrayList<>();
     private int index, count, theme, font, effect;
-    private boolean showing, isPdf;
+    private boolean showing, isPdf, isDocx;
     private final int[] papers = {0xfff4eee0,0xfffaf9f6,0xffe3ead8,0xff1b1a17};
     private int ink() { return theme==3?0xffddd6c9:theme==2?0xff253024:0xff2b261f; }
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -188,7 +188,7 @@ public class ReaderActivity extends Activity {
         }
     }
     private void open(Uri u) throws Exception {
-        closeDocument(); uri=u; title="文档";
+        closeDocument(); isDocx=false; uri=u; title="文档";
         try(android.database.Cursor c=getContentResolver().query(u,null,null,null,null)) {
             if(c!=null && c.moveToFirst()) {
                 int col=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
@@ -200,7 +200,7 @@ public class ReaderActivity extends Activity {
             descriptor=getContentResolver().openFileDescriptor(u,"r");
             pdf=new PdfRenderer(descriptor); count=pdf.getPageCount();
         } else if(title.toLowerCase(Locale.ROOT).endsWith(".docx") || "application/vnd.openxmlformats-officedocument.wordprocessingml.document".equals(getContentResolver().getType(u))) {
-            content=readDocx(u);
+            isDocx=true; content=readDocx(u);
         } else {
             try(InputStream in=getContentResolver().openInputStream(u); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
                 byte[] buf=new byte[8192]; int n;
@@ -214,39 +214,77 @@ public class ReaderActivity extends Activity {
         root.addView(page,new FrameLayout.LayoutParams(-1,-1)); setContentView(root);
         getWindow().getDecorView().post(() -> { if(showing && page.getWidth()>0) prepare(); });
     }
+
+    private final HashMap<Integer,Bitmap> docImages=new HashMap<>();
+    private final ArrayList<int[]> docHeadings=new ArrayList<>();
     private String readDocx(Uri u) throws Exception {
-        StringBuilder result=new StringBuilder();
+        HashMap<String,byte[]> entries=new HashMap<>();
+        int total=0;
         try(InputStream stream=getContentResolver().openInputStream(u);
-            java.util.zip.ZipInputStream zip=new java.util.zip.ZipInputStream(stream)) {
+            java.util.zip.ZipInputStream zip=new java.util.zip.ZipInputStream(stream)){
             java.util.zip.ZipEntry entry;
-            while((entry=zip.getNextEntry())!=null) {
-                if(!entry.getName().equals("word/document.xml")) continue;
-                ByteArrayOutputStream xml=new ByteArrayOutputStream();
-                byte[] buf=new byte[8192]; int n;
-                while((n=zip.read(buf))!=-1) {
-                    if(xml.size()+n>16000000) throw new IOException("Document too large");
-                    xml.write(buf,0,n);
+            byte[] buf=new byte[8192];
+            while((entry=zip.getNextEntry())!=null){
+                String path=entry.getName();
+                if(!path.equals("word/document.xml") && !path.equals("word/_rels/document.xml.rels") && !path.startsWith("word/media/"))continue;
+                ByteArrayOutputStream out=new ByteArrayOutputStream();int n;
+                while((n=zip.read(buf))!=-1){
+                    total+=n;if(total>64000000)throw new IOException("Document too large");
+                    out.write(buf,0,n);
                 }
-                org.xmlpull.v1.XmlPullParser parser=android.util.Xml.newPullParser();
-                parser.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_NAMESPACES,true);
-                parser.setInput(new ByteArrayInputStream(xml.toByteArray()),null);
-                boolean inText=false;
-                for(int event=parser.getEventType();event!=org.xmlpull.v1.XmlPullParser.END_DOCUMENT;event=parser.next()) {
-                    String name=parser.getName();
-                    if(event==org.xmlpull.v1.XmlPullParser.START_TAG) {
-                        if("t".equals(name)) inText=true;
-                        else if("tab".equals(name)) result.append(' ');
-                        else if("br".equals(name)) result.append('\n');
-                    } else if(event==org.xmlpull.v1.XmlPullParser.TEXT && inText) result.append(parser.getText());
-                    else if(event==org.xmlpull.v1.XmlPullParser.END_TAG) {
-                        if("t".equals(name)) inText=false;
-                        else if("p".equals(name)) result.append("\n\n");
-                    }
-                }
-                return result.toString();
+                entries.put(path,out.toByteArray());
             }
         }
-        throw new IOException("Missing document content");
+        byte[] xml=entries.get("word/document.xml");
+        if(xml==null)throw new IOException("Missing document");
+        HashMap<String,String> rels=new HashMap<>();
+        byte[] rel=entries.get("word/_rels/document.xml.rels");
+        if(rel!=null){
+            org.xmlpull.v1.XmlPullParser r=android.util.Xml.newPullParser();
+            r.setInput(new ByteArrayInputStream(rel),null);
+            for(int e=r.getEventType();e!=1;e=r.next())if(e==2 && "Relationship".equals(r.getName())){
+                String id=r.getAttributeValue(null,"Id"),target=r.getAttributeValue(null,"Target");
+                if(id!=null && target!=null && target.startsWith("media/"))rels.put(id,"word/"+target);
+            }
+        }
+        StringBuilder result=new StringBuilder();docHeadings.clear();docImages.clear();
+        org.xmlpull.v1.XmlPullParser p=android.util.Xml.newPullParser();
+        p.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_NAMESPACES,true);
+        p.setInput(new ByteArrayInputStream(xml),null);
+        boolean inText=false,heading=false;int para=0;
+        for(int e=p.getEventType();e!=1;e=p.next()){
+            String name=p.getName();
+            if(e==2){
+                if("p".equals(name)){para=result.length();heading=false;}
+                else if("pStyle".equals(name)){
+                    String val=p.getAttributeValue(null,"val");
+                    heading=val!=null && val.toLowerCase(Locale.ROOT).matches("heading[1-9]|title|标题[1-9]?");
+                } else if("t".equals(name))inText=true;
+                else if("tab".equals(name))result.append(' ');
+                else if("br".equals(name))result.append('\n');
+                else if("blip".equals(name)){
+                    String id=p.getAttributeValue("http://schemas.openxmlformats.org/officeDocument/2006/relationships","embed");
+                    byte[] image=entries.get(rels.get(id));
+                    if(image!=null){
+                        BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;
+                        BitmapFactory.decodeByteArray(image,0,image.length,opt);
+                        opt.inSampleSize=1;
+                        while(opt.outWidth/opt.inSampleSize>1024 || opt.outHeight/opt.inSampleSize>1536)opt.inSampleSize*=2;
+                        opt.inJustDecodeBounds=false;
+                        Bitmap bmp=BitmapFactory.decodeByteArray(image,0,image.length,opt);
+                        if(bmp!=null){docImages.put(result.length(),bmp);result.append('\uFFFC');}
+                    }
+                }
+            }else if(e==4 && inText)result.append(p.getText());
+            else if(e==3){
+                if("t".equals(name))inText=false;
+                else if("p".equals(name)){
+                    if(heading && result.length()>para)docHeadings.add(new int[]{para,result.length()});
+                    result.append("\n\n");
+                }
+            }
+        }
+        return result.toString();
     }
     private void prepare() {
         if(!showing || page.getWidth()==0 || page.getHeight()==0) return;
@@ -254,16 +292,34 @@ public class ReaderActivity extends Activity {
             TextPaint paint=new TextPaint(Paint.ANTI_ALIAS_FLAG);
             paint.setTypeface(Typeface.SERIF); paint.setTextSize(font*getResources().getDisplayMetrics().scaledDensity);
             int width=Math.min(dp(620),page.getWidth()-dp(48));
-            SpannableString text=new SpannableString(title+"\n\n"+content);
-            int start=title.length()+2;
+            String prefix=isDocx?"":title+"\n\n";
+            SpannableString text=new SpannableString(prefix+content);
+            int offset=prefix.length();
+            for(java.util.Map.Entry<Integer,Bitmap> item:docImages.entrySet()){
+                Bitmap bmp=item.getValue();
+                android.graphics.drawable.BitmapDrawable drawable=new android.graphics.drawable.BitmapDrawable(getResources(),bmp);
+                int maxW=Math.max(1,width-dp(8)),maxH=Math.max(dp(40),page.getHeight()-dp(120));
+                float scale=Math.min(1f,Math.min(maxW/(float)bmp.getWidth(),maxH/(float)bmp.getHeight()));
+                drawable.setBounds(0,0,Math.max(1,(int)(bmp.getWidth()*scale)),Math.max(1,(int)(bmp.getHeight()*scale)));
+                int at=offset+item.getKey();
+                text.setSpan(new android.text.style.ImageSpan(drawable),at,at+1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            for(int[] h:docHeadings){
+                int a=offset+h[0],b=offset+h[1];
+                if(b<=text.length() && b>a){
+                    text.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),a,b,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    text.setSpan(new android.text.style.RelativeSizeSpan(1.18f),a,b,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+            int start=prefix.length();
             for(int pos=start;pos<text.length();) {
                 int end=TextUtils.indexOf(text,'\n',pos);
                 if(end<0)end=text.length();else end++;
                 if(end>pos)text.setSpan(new android.text.style.LeadingMarginSpan.Standard(dp(font*2),0),pos,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 pos=end;
             }
-            text.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),0,title.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            text.setSpan(new android.text.style.RelativeSizeSpan(1.24f),0,title.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if(!isDocx && !title.isEmpty())text.setSpan(new android.text.style.StyleSpan(Typeface.BOLD),0,title.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if(!isDocx && !title.isEmpty())text.setSpan(new android.text.style.RelativeSizeSpan(1.24f),0,title.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             StaticLayout.Builder builder=StaticLayout.Builder.obtain(text,0,text.length(),paint,Math.max(1,width));
             if(Build.VERSION.SDK_INT>=26)builder.setJustificationMode(android.text.Layout.JUSTIFICATION_MODE_INTER_WORD);
             layout=builder
@@ -500,7 +556,7 @@ public class ReaderActivity extends Activity {
     private void message(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     private void closeDocument(){
         if(pdf!=null){pdf.close();pdf=null;} if(descriptor!=null){try{descriptor.close();}catch(Exception ignored){} descriptor=null;}
-        if(bitmap!=null){bitmap.recycle();bitmap=null;} layout=null;content="";starts.clear();
+        if(bitmap!=null){bitmap.recycle();bitmap=null;} layout=null;content="";starts.clear();docImages.clear();docHeadings.clear();
     }
     @Override public void onBackPressed(){
         if(showing && controls!=null && controls.getParent()==root){hideChrome();return;}
