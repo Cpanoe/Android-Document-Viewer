@@ -89,16 +89,79 @@ public class ReaderActivity extends Activity {
     }
     private void newShelf(){newShelf("");}
     private void newShelf(String parent){
-        EditText input=new EditText(this);input.setHint("书架名称");input.setSingleLine();
-        new AlertDialog.Builder(this).setTitle("新建书架").setView(input).setNegativeButton("取消",null)
-          .setPositiveButton("创建",(d,w)->{
+        Dialog dialog=new Dialog(this);
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        panel.setPadding(dp(20),dp(8),dp(20),dp(26));panel.setBackground(shape(card(),16,line()));
+        View grip=new View(this);grip.setBackground(shape(muted(),2,0));
+        LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(dp(32),dp(4));gp.gravity=Gravity.CENTER_HORIZONTAL;
+        panel.addView(grip,gp);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
+        panel.addView(header,new LinearLayout.LayoutParams(-1,dp(48)));
+        TextView title=serif("新建书架",19,ink());title.setTypeface(Typeface.SERIF,Typeface.BOLD);
+        header.addView(title,new LinearLayout.LayoutParams(0,-1,1));
+        TextView close=label("×",24,muted());close.setGravity(Gravity.CENTER);close.setContentDescription("关闭");
+        header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));close.setOnClickListener(v->dialog.dismiss());
+        LinearLayout meta=new LinearLayout(this);meta.setGravity(Gravity.CENTER_VERTICAL);
+        panel.addView(meta,new LinearLayout.LayoutParams(-1,dp(32)));
+        meta.addView(label("书架名称",12,muted()),new LinearLayout.LayoutParams(0,-1,1));
+        TextView counter=label("",12,muted());counter.setTypeface(Typeface.MONOSPACE);meta.addView(counter);
+        ArrayList<String> existing=shelfNames();
+        String defaultName="新书架";
+        for(int n=2;existing.contains(defaultName);n++)defaultName="新书架 "+n;
+        EditText input=new EditText(this);input.setSingleLine();input.setHint("例如：睡前读物");
+        input.setTypeface(Typeface.SERIF,Typeface.BOLD);input.setTextSize(17);input.setTextColor(ink());
+        input.setHintTextColor(muted());input.setPadding(dp(14),0,dp(14),0);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        input.setText(defaultName);input.selectAll();
+        panel.addView(input,new LinearLayout.LayoutParams(-1,dp(50)));
+        TextView helper=label("",12,muted());
+        LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(-1,-2);hp.setMargins(0,dp(8),0,dp(16));panel.addView(helper,hp);
+        LinearLayout buttons=new LinearLayout(this);panel.addView(buttons,new LinearLayout.LayoutParams(-1,dp(48)));
+        TextView cancel=label("取消",15,ink());cancel.setGravity(Gravity.CENTER);cancel.setBackground(shape(card(),10,line()));
+        buttons.addView(cancel,new LinearLayout.LayoutParams(0,-1,1));cancel.setOnClickListener(v->dialog.dismiss());
+        TextView create=label("创建",15,0xfffff9f0);create.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-1,1);cp.leftMargin=dp(10);buttons.addView(create,cp);
+        Runnable validate=()->{
+            String name=input.getText().toString().trim();
+            int length=name.codePointCount(0,name.length());
+            boolean duplicate=existing.contains(name),error=duplicate || length>12,valid=!name.isEmpty() && !error;
+            counter.setText(length+"/12");counter.setTextColor(length>12?accent():muted());
+            helper.setText(length>12?"最多 12 个字，现在 "+length+" 个。":duplicate?"已有同名书架，换一个名字。":name.isEmpty()?"给书架起个名字。":"1–12 个字，不能和已有书架重名。");
+            helper.setTextColor(error?accent():muted());
+            input.setBackground(shape(papers[theme],10,error || input.hasFocus()?accent():line()));
+            create.setEnabled(valid);create.setTextColor(valid?0xfffff9f0:muted());
+            create.setBackground(shape(valid?accent():line(),10,valid?0:line()));
+        };
+        Runnable submit=()->{
+            if(!create.isEnabled())return;
             String name=input.getText().toString().trim();
             ArrayList<String> names=shelfNames();
-            if(name.isEmpty() || names.contains(name)){message("名称为空或已存在");return;}
+            if(names.contains(name)){validate.run();return;}
             names.add(name);saveShelves(names);
             prefs().edit().putString("parent:"+name,parent).putBoolean("expanded:"+parent,true).apply();
-            shelf();
-          }).show();
+            dialog.dismiss();shelf();message("已新建书架「"+name+"」");
+        };
+        input.addTextChangedListener(new TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){validate.run();}
+            public void afterTextChanged(Editable e){}
+        });
+        input.setOnFocusChangeListener((v,focused)->validate.run());
+        create.setOnClickListener(v->submit.run());
+        input.setOnEditorActionListener((v,id,event)->{
+            if(id==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){submit.run();return true;}return false;
+        });
+        dialog.setContentView(panel);
+        Window window=dialog.getWindow();
+        if(window!=null){
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setGravity(Gravity.BOTTOM);window.setLayout(-1,-2);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+            window.setDimAmount(.42f);
+        }
+        dialog.show();input.requestFocus();validate.run();
+        panel.setTranslationY(dp(180));panel.animate().translationY(0).setDuration(240)
+          .setInterpolator(new android.view.animation.PathInterpolator(.2f,.8f,.25f,1f)).start();
     }
     private void moveToShelf(Book book){
         ArrayList<String> names=shelfNames();names.add(0,"全部文档");
