@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸页 · 选项菜单与新建书架</title>
+<meta name="description" content="纸页阅读器书架页两个弹层的 UI 优化：⋮ 纸签菜单与「新建书架」纸面弹层">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<style>
+:root {
+  --sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", "Noto Sans SC", serif;
+  --ease-out: cubic-bezier(.2, .8, .25, 1);
+  --ease-io: cubic-bezier(.4, 0, .2, 1);
+
+  /* 展板（纸样） */
+  --bd-bg: #E8E1D1;
+  --bd-paper: #FBF7EC;
+  --bd-ink: #241F19;
+  --bd-ink2: #463E33;
+  --bd-muted: #6B6152;
+  --bd-line: rgba(36, 31, 25, .15);
+  --bd-line2: rgba(36, 31, 25, .34);
+  --bd-accent: #B23A2A;
+
+  /* 手机屏幕：米白纸 */
+  --paper: #F4EEE0;
+  --paper-card: #FBF7EC;
+  --paper-ink: #2B261F;
+  --paper-muted: #6E6455;
+  --paper-faint: #7A7061;
+  --paper-line: rgba(43, 38, 31, .14);
+  --paper-line2: rgba(43, 38, 31, .28);
+  --accent: #B23A2A;
+  --accent-ink: #FFF9F0;
+  --accent-soft: rgba(178, 58, 42, .08);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html:has(body) { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bd-bg); color: var(--bd-ink);
+  font-family: var(--sans); line-height: 1.5; overflow-x: hidden;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: .07; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+input { font: inherit; }
+svg { flex: none; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ic { display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; overflow: visible; }
+
+/* ============ 展示页 ============ */
+.page { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+.mast-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 26px 0 18px; border-bottom: 1px solid var(--bd-line2); }
+.mast-name { font-family: var(--serif); font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.mast-nav { display: flex; gap: 24px; }
+.mast-nav a { color: var(--bd-muted); text-decoration: none; font-size: 13px; transition: color .15s; }
+.mast-nav a:hover { color: var(--bd-ink); }
+.masthead h1 { margin-top: 54px; font-family: var(--serif); font-size: clamp(36px, 5.8vw, 76px); line-height: 1.14; font-weight: 700; letter-spacing: -.03em; color: var(--bd-ink); }
+.nowrap { white-space: nowrap; }
+.mast-lede { margin-top: 24px; max-width: 660px; font-size: 16px; line-height: 1.85; color: var(--bd-muted); }
+
+.block { margin-top: 92px; scroll-margin-top: 24px; }
+.block h2 { font-family: var(--serif); font-size: clamp(24px, 3vw, 34px); font-weight: 700; letter-spacing: -.02em; color: var(--bd-ink); }
+.block-lede { margin-top: 10px; max-width: 700px; font-size: 14.5px; line-height: 1.8; color: var(--bd-muted); }
+
+/* 演示：手机 + 面板 */
+.use { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; margin-top: 30px; }
+.phone-col { flex: none; }
+.panel { flex: 1; min-width: 280px; max-width: 430px; }
+.ctl-group { margin-bottom: 20px; }
+.ctl-label { margin-bottom: 8px; font-size: 12px; color: var(--bd-muted); }
+.btn-preview { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-preview button { height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--bd-line2); font-size: 13px; font-weight: 500; color: var(--bd-ink); background: transparent; transition: background-color .15s, transform .12s; }
+.btn-preview button:active { transform: scale(.97); background: rgba(36, 31, 25, .06); }
+.status-line { margin-top: 2px; padding: 12px 0; border-top: 1px solid var(--bd-line); border-bottom: 1px solid var(--bd-line); font-size: 13px; line-height: 1.7; color: var(--bd-ink2); font-variant-numeric: tabular-nums; }
+.status-line b { font-weight: 600; color: var(--bd-ink); }
+.use-notes { margin: 16px 0 0; padding: 0; list-style: none; }
+.use-notes li { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--bd-line); font-size: 13.5px; line-height: 1.75; color: var(--bd-muted); }
+.use-notes b { flex: none; width: 52px; font-family: var(--serif); font-weight: 700; color: var(--bd-ink); }
+
+/* 表格 */
+.usage-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.7; margin-top: 24px; max-width: 860px; }
+.usage-table th { text-align: left; vertical-align: top; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--bd-line); font-weight: 600; color: var(--bd-ink); white-space: nowrap; width: 96px; }
+.usage-table td { vertical-align: top; padding: 10px 0; border-bottom: 1px solid var(--bd-line); color: var(--bd-ink2); }
+.usage-table code { font-size: 11.5px; color: var(--bd-muted); white-space: nowrap; }
+
+.cmp { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.7; margin-top: 24px; max-width: 900px; }
+.cmp th { text-align: left; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--bd-line2); font-weight: 600; color: var(--bd-ink); vertical-align: bottom; white-space: nowrap; }
+.cmp th:first-child { width: 104px; }
+.cmp th.old { color: var(--bd-muted); font-weight: 600; width: 36%; }
+.cmp td { vertical-align: top; padding: 11px 16px 11px 0; border-bottom: 1px solid var(--bd-line); color: var(--bd-ink2); }
+.cmp td:first-child { font-weight: 600; color: var(--bd-ink); white-space: nowrap; }
+.cmp td.old { color: var(--bd-muted); }
+
+.states { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.65; margin-top: 24px; max-width: 900px; }
+.states th { text-align: left; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--bd-line2); font-weight: 600; color: var(--bd-ink); white-space: nowrap; vertical-align: bottom; }
+.states td { vertical-align: top; padding: 10px 16px 10px 0; border-bottom: 1px solid var(--bd-line); color: var(--bd-ink2); }
+.states td:first-child { color: var(--bd-ink); font-weight: 600; white-space: nowrap; }
+.states td:last-child, .states th:last-child { padding-right: 0; white-space: nowrap; }
+.states .acc { color: var(--bd-accent); font-weight: 600; }
+.states .mut { color: var(--bd-muted); }
+
+.rule-list { list-style: none; margin: 28px 0 0; padding: 0; max-width: 800px; }
+.rule-list li { position: relative; padding: 11px 0 11px 18px; border-bottom: 1px solid var(--bd-line); font-size: 13.5px; line-height: 1.75; color: var(--bd-ink2); }
+.rule-list li:first-child { border-top: 1px solid var(--bd-line); }
+.rule-list li::before { content: ""; position: absolute; left: 2px; top: 20px; width: 5px; height: 5px; border-radius: 50%; background: var(--bd-line2); }
+.rule-list em { font-style: normal; color: var(--bd-ink); font-weight: 600; }
+.rule-list code { font-size: 12px; }
+
+.code-block { margin-top: 22px; max-width: 800px; border-radius: 10px; border: 1px solid var(--bd-line2); background: var(--bd-paper); overflow: hidden; }
+.code-block header { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--bd-line); font-size: 12px; color: var(--bd-muted); }
+.code-block header b { font-weight: 600; color: var(--bd-ink2); }
+.code-block pre { margin: 0; padding: 12px 14px 14px; overflow-x: auto; font-size: 12px; line-height: 1.75; color: var(--bd-ink2); scrollbar-width: thin; }
+.copy-btn { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--bd-line2); font-size: 11.5px; font-weight: 500; color: var(--bd-ink2); background: transparent; }
+.copy-btn:active { background: rgba(36, 31, 25, .06); }
+.foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 96px; padding: 20px 0 44px; border-top: 1px solid var(--bd-line); font-size: 12.5px; color: var(--bd-muted); }
+
+/* ============ 手机外壳 + 书架页 ============ */
+.phone-fit { display: flex; justify-content: center; position: relative; }
+.phone { flex: none; width: 370px; padding: 5px; border-radius: 54px; background: #1C1916; box-shadow: 0 0 0 1px rgba(36, 31, 25, .5), 0 3px 6px rgba(36, 28, 16, .3), 0 42px 70px -34px rgba(36, 28, 16, .55); transform-origin: top center; }
+.viewport { width: 360px; height: 800px; border-radius: 49px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: var(--paper); color: var(--paper-ink); font-family: var(--sans); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.viewport button { user-select: none; -webkit-user-select: none; }
+.viewport input:focus-visible { outline: none; }
+.screen { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 16px 30px; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+
+.statusbar { height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 18px 0 20px; font-size: 12.5px; font-weight: 600; letter-spacing: .01em; color: var(--paper-ink); position: relative; z-index: 5; }
+.sb-time { font-variant-numeric: tabular-nums; }
+.punch { position: absolute; left: 50%; top: 9px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #16130F; box-shadow: inset 0 0 0 1px var(--paper-line2); }
+.sb-right { display: inline-flex; align-items: center; gap: 5px; }
+.sb-ic { display: block; fill: currentColor; height: 11px; width: auto; }
+.sb-batt { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; }
+.sb-batt svg { height: 11px; width: 21px; display: block; }
+.gesture { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 104px; height: 4px; border-radius: 99px; background: var(--paper-ink); opacity: .32; z-index: 80; pointer-events: none; }
+
+.appbar { height: 58px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 18px; }
+.shelf-title { flex: 1; min-width: 0; line-height: 1.2; }
+.shelf-title h1 { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: -.01em; color: var(--paper-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shelf-title p { margin-top: 3px; font-size: 11.5px; color: var(--paper-muted); }
+.icon-btn { width: 44px; height: 44px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--paper-ink); position: relative; transition: background-color .15s, transform .12s; }
+.icon-btn:active { background: var(--paper-line); transform: scale(.95); }
+.icon-btn[aria-expanded="true"] { background: var(--paper-line); }
+.icon-btn.sm { width: 36px; height: 36px; border-radius: 8px; }
+.icon-btn.sm::after { content: ""; position: absolute; inset: -4px; }
+
+.hint-row { margin: 2px 2px 12px; font-size: 12.5px; color: var(--paper-muted); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px 12px; padding-top: 2px; }
+.card { min-width: 0; text-align: center; }
+.card.fresh { animation: cardIn .22s var(--ease-out) both; }
+.card-btn { display: block; width: 100%; }
+.cover { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; aspect-ratio: 3 / 4; padding: 10px 7px; border-radius: 5px; background: var(--paper-card); border: 1px solid var(--paper-line2); box-shadow: 2px 2px 0 -1px var(--paper-card), 2px 2px 0 0 var(--paper-line2); transition: transform .14s; }
+.card-btn:active .cover { transform: translateY(1px) scale(.985); }
+.bk-kick { font-size: 10px; font-weight: 500; letter-spacing: .08em; color: var(--paper-muted); }
+.bk-name { font-family: var(--serif); font-size: 14.5px; font-weight: 600; line-height: 1.5; color: var(--paper-ink); text-wrap: balance; overflow-wrap: anywhere; max-width: 100%; }
+.sh-card .cover .ic { color: var(--paper-ink); }
+.sh-card .bk-name { font-size: 14px; line-height: 1.42; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.track { display: block; height: 2px; margin-top: 10px; border-radius: 1px; background: var(--paper-line); overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--accent); }
+.cmeta { display: block; margin-top: 6px; font-size: 11px; color: var(--paper-muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmeta.read { color: var(--paper-ink); font-weight: 500; }
+
+/* ============ 纸签菜单 ============ */
+.menu-layer { position: absolute; inset: 0; z-index: 30; }
+.menu-catch { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default; }
+.menu { position: absolute; top: 88px; right: 12px; width: 216px; padding: 6px 4px; background: var(--paper-card); border: 1px solid var(--paper-line2); border-radius: 12px; box-shadow: 0 2px 6px rgba(30, 22, 12, .10), 0 22px 44px -18px rgba(30, 22, 12, .42); animation: menuIn .14s var(--ease-out) both; }
+.menu::before { content: ""; position: absolute; top: -6px; right: 13px; width: 10px; height: 10px; background: var(--paper-card); border-left: 1px solid var(--paper-line2); border-top: 1px solid var(--paper-line2); border-top-left-radius: 2px; transform: rotate(45deg); }
+.mi { display: flex; align-items: center; gap: 11px; width: 100%; height: 46px; padding: 0 12px; border-radius: 8px; text-align: left; font-size: 14.5px; font-weight: 500; color: var(--paper-ink); transition: background-color .12s; }
+.mi .ic { color: var(--paper-muted); }
+.mi span { flex: 1; min-width: 0; white-space: nowrap; }
+.mi:active { background: var(--accent-soft); }
+.mi.primary { color: var(--accent); font-weight: 600; }
+.mi.primary .ic { color: var(--accent); }
+.mi-sep { height: 1px; margin: 4px 10px; background: var(--paper-line); }
+
+/* ============ 新建书架弹层 ============ */
+.backdrop { position: absolute; inset: 0; z-index: 35; background: rgba(24, 18, 10, .42); animation: fadeIn .18s ease both; }
+.backdrop.closing { animation: fadeOut .16s linear both; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; flex-direction: column; border-radius: 16px 16px 0 0; background: var(--paper-card); border-top: 1px solid var(--paper-line2); box-shadow: 0 -22px 46px -18px rgba(30, 22, 12, .4); padding-bottom: 26px; color: var(--paper-ink); animation: sheetUp .24s var(--ease-out) both; }
+.sheet.closing { animation: sheetDown .18s var(--ease-io) both; }
+.grip { width: 32px; height: 4px; border-radius: 99px; background: var(--paper-line2); margin: 8px auto 2px; flex: none; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 8px 2px 20px; }
+.sheet-head h2 { font-family: var(--serif); font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+.sheet-body { padding: 2px 20px 0; }
+.field-meta { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 2px 8px; }
+.field-meta label { font-size: 12px; font-weight: 500; color: var(--paper-muted); }
+.cnt { font-size: 11.5px; color: var(--paper-muted); font-variant-numeric: tabular-nums; }
+.cnt.over { color: var(--accent); font-weight: 600; }
+.text-input { display: block; width: 100%; height: 50px; border-radius: 10px; background: var(--paper); border: 1px solid var(--paper-line2); padding: 0 14px; color: var(--paper-ink); font-family: var(--serif); font-size: 17px; font-weight: 600; caret-color: var(--accent); transition: border-color .15s, box-shadow .15s; }
+.text-input::placeholder { color: var(--paper-faint); font-weight: 400; opacity: 1; }
+.text-input::selection { background: rgba(178, 58, 42, .16); }
+.text-input:focus, .text-input.err { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.helper { min-height: 18px; margin: 8px 2px 16px; font-size: 11.5px; line-height: 1.55; color: var(--paper-muted); }
+.helper.err { color: var(--accent); }
+.btn-row { display: flex; gap: 10px; }
+.btn { flex: 1; height: 48px; border-radius: 10px; font-weight: 600; font-size: 14.5px; display: inline-flex; align-items: center; justify-content: center; transition: transform .12s, background-color .15s; }
+.btn:active { transform: scale(.98); }
+.btn-ghost { background: transparent; border: 1px solid var(--paper-line2); color: var(--paper-ink); }
+.btn-accent { background: var(--accent); color: var(--accent-ink); }
+.btn-accent:active { background: #9E3325; }
+.btn-accent:disabled { background: rgba(43, 38, 31, .055); color: var(--paper-muted); border: 1px solid var(--paper-line); cursor: default; transform: none; }
+
+.toast { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); z-index: 90; max-width: 300px; padding: 9px 14px; border-radius: 8px; text-align: center; background: var(--paper-ink); color: var(--paper); font-size: 12.5px; font-weight: 500; line-height: 1.5; animation: toastIn .2s ease both; transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast.out { opacity: 0; transform: translate(-50%, 6px); }
+
+@keyframes menuIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes sheetUp { from { transform: translateY(102%); } to { transform: translateY(0); } }
+@keyframes sheetDown { from { transform: translateY(0); } to { transform: translateY(102%); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.no-anim *, .no-anim *::before, .no-anim *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  html:has(body) { scroll-behavior: auto; }
+}
+
+@media (max-width: 900px) {
+  .page { padding: 0 20px; }
+  .masthead h1 { margin-top: 40px; }
+  .block { margin-top: 76px; }
+}
+@media (max-width: 700px) {
+  .cmp thead { display: none; }
+  .cmp tr { display: grid; grid-template-columns: 1fr; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--bd-line); }
+  .cmp td { padding: 0; border: 0; }
+  .cmp td.old::before { content: "截图里："; color: var(--bd-muted); }
+  .cmp td.new::before { content: "现在："; color: var(--bd-ink); font-weight: 600; }
+  .states thead { display: none; }
+  .states, .states tbody { display: block; }
+  .states tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--bd-line); }
+  .states td, .states td:first-child, .states td:last-child { display: block; width: auto; padding: 0 0 3px; border: 0; white-space: normal; }
+  .states td:first-child { font-family: var(--serif); font-size: 14.5px; font-weight: 700; padding-bottom: 5px; }
+  .states td:nth-child(2)::before { content: "输入框 · "; color: var(--bd-muted); font-weight: 400; }
+  .states td:nth-child(3)::before { content: "提示 · "; color: var(--bd-muted); font-weight: 400; }
+  .states td:nth-child(4)::before { content: "创建 · "; color: var(--bd-muted); font-weight: 400; }
+}
+@media (max-width: 460px) {
+  .page { padding: 0 12px; }
+  .mast-row { padding-top: 20px; }
+  .mast-nav { gap: 16px; }
+  .masthead h1 { margin-top: 32px; }
+  .mast-lede { margin-top: 18px; font-size: 15px; }
+  .use { gap: 30px; }
+  .phone-col { width: 100%; max-width: 376px; }
+  .phone-fit { overflow-x: clip; }
+  .foot { margin-top: 70px; }
+  .states { font-size: 12.5px; }
+  .states th, .states td { padding-right: 10px; }
+}
+</style>
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 4v10.5M8 10.5l4 4 4-4M4.5 19.5h15"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V4.5M8 8.5l4-4 4 4M4.5 19.5h15"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-shelf-folder" viewBox="0 0 24 24">
+    <path d="M3.4 17.4V7A1.6 1.6 0 0 1 5 5.4h2.4L9 7h9.8a1.6 1.6 0 0 1 1.6 1.6v8.8a2.2 2.2 0 0 1-2.2 2.2H5.6a2.2 2.2 0 0 1-2.2-2.2Z"/>
+    <path d="M3.4 12.2h17"/>
+    <path d="M11.1 12.2V4.8"/>
+    <path d="M14.45 12.2V4"/>
+    <path d="M17.8 12.2V5.3"/>
+    <path d="M9.2 15.9h5.4"/>
+  </symbol>
+</svg>
+
+<div class="page">
+  <header class="masthead">
+    <div class="mast-row">
+      <span class="mast-name">纸页</span>
+      <nav class="mast-nav" aria-label="页面目录">
+        <a href="#menu">菜单</a>
+        <a href="#new">新建书架</a>
+        <a href="#spec">规格</a>
+      </nav>
+    </div>
+    <h1>选项菜单与<span class="nowrap">新建书架</span></h1>
+    <p class="mast-lede">把书架页里两个系统默认的弹层换成纸面：右上角 ⋮ 下方一张纸签菜单，六项分三组，尖角对着按钮；新建书架从底部升起，输入框、字数、行内校验和按钮都按「纸与墨」来。点手机右上角的 ⋮ 就能试。</p>
+  </header>
+
+  <main>
+    <!-- ============ 试一试 ============ -->
+    <section class="block" id="demo" aria-labelledby="demo-h">
+      <h2 id="demo-h">试一试</h2>
+      <p class="block-lede">点手机右上角的 ⋮ 打开纸签菜单，再点「新建书架」：默认名「新书架」已经全选，直接打字就能替换。试试把名字清空、打到 13 个字、建完一个之后再用同名，或者按回车。</p>
+      <div class="use">
+        <div class="phone-col">
+          <div class="phone-fit"><div class="phone"><div class="viewport" id="vp"></div></div></div>
+        </div>
+        <div class="panel">
+          <div class="ctl-group">
+            <div class="ctl-label">快速回放</div>
+            <div class="btn-preview">
+              <button data-demo="menu">打开菜单</button>
+              <button data-demo="new">新建书架</button>
+              <button data-demo="reset">重置</button>
+            </div>
+          </div>
+          <div class="status-line" id="status" role="status">现在：<b>菜单收起</b></div>
+          <ul class="use-notes">
+            <li><b>纸签</b><span>菜单从 ⋮ 下面长出来：纸卡底、12 圆角、墨色细描边，右上角一个小尖角指着按钮；不盖住整页，也不加蒙层。</span></li>
+            <li><b>分组</b><span>六项按「书架 / 文件与主页 / 关于」分成三组；「新建书架」用朱砂做主动作，其余墨色，每行带 18 的线性图标。</span></li>
+            <li><b>输入</b><span>弹层从底部升起，输入框自动聚焦、默认名全选；右上角是字数 3/12，超过 12 才变朱砂。</span></li>
+            <li><b>校验</b><span>提示就写在输入框下面：为空只是不能创建，重名和超长才用朱砂；「创建」随合法性亮灭，只有成功才收起弹层。</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 改了什么 ============ -->
+    <section class="block" id="changes" aria-labelledby="changes-h">
+      <h2 id="changes-h">改了什么</h2>
+      <p class="block-lede">位置和顺序都没动：⋮ 还在右上角，六项还是原来的六项，新建书架还是弹出来输名字。换掉的只是那层「系统默认」的样子。</p>
+      <table class="cmp">
+        <thead><tr><th>位置</th><th class="old">截图里（系统默认）</th><th>现在（纸面）</th></tr></thead>
+        <tbody>
+          <tr><td>菜单底面</td><td class="old">纯白 PopupMenu，直角、灰色投影，和米白纸面不搭</td><td class="new">纸卡底 #FBF7EC、12 圆角、1px 墨色描边、两层轻阴影，尖角指向 ⋮</td></tr>
+          <tr><td>菜单条目</td><td class="old">六行一样的黑字，行距很大，没有主次也没有分组</td><td class="new">18 线性图标 + 14.5 字，行高 46；新建书架用朱砂；两条细线分成三组</td></tr>
+          <tr><td>新建书架的面</td><td class="old">居中的白色 AlertDialog：无衬线标题、直角、默认投影</td><td class="new">和「目录、跳页、主页设置」同一套底部纸面弹层：16 圆角、顶部细线、宋体标题</td></tr>
+          <tr><td>输入框</td><td class="old">系统下划线输入框，占位字「书架名称」</td><td class="new">纸色输入框 50 高、10 圆角、1px 描边；聚焦或出错时描边变朱砂；上方标签 + 右侧字数</td></tr>
+          <tr><td>默认名</td><td class="old">空框，每次从头打</td><td class="new">预填「新书架」并全选，直接打字替换；已有同名时自动顺延「新书架 2」</td></tr>
+          <tr><td>校验</td><td class="old">点「创建」才查；不通过用 Toast 提示，弹窗却已经被系统关掉</td><td class="new">边输边查，提示写在输入框下面；不合法时「创建」置灰，合法才亮；只有成功才收起</td></tr>
+          <tr><td>按钮</td><td class="old">默认青绿色文字按钮「取消 / 创建」</td><td class="new">取消（纸色描边）+ 创建（朱砂实底），高 48、等宽并排</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ============ 纸签菜单 ============ -->
+    <section class="block" id="menu" aria-labelledby="menu-h">
+      <h2 id="menu-h">纸签菜单</h2>
+      <p class="block-lede">菜单从 ⋮ 下面长出来，尖角对着按钮——点哪儿出现哪儿，不盖住整页，也不用蒙层。六项保持原来的顺序，用两条细线分成三组。</p>
+
+      <table class="usage-table" aria-label="纸签菜单规格">
+        <tbody>
+          <tr><th>卡面</th><td>宽 216 · 圆角 12 · 底 <code>#FBF7EC</code> · 1px 墨 28% 描边 · 阴影 <code>0 2px 6px</code> 与 <code>0 22px 44px -18px</code> · 尖角 10×10 旋转 45°（露出 6）</td></tr>
+          <tr><th>位置</th><td>右缘距屏幕 12 · 顶边 y = 88（顶栏下 4）· 尖角中心对准 ⋮ 按钮中心（x = 330）</td></tr>
+          <tr><th>行</th><td>高 46 · 左右内边距 12 · 图标 18 线性 · 图标与字间距 11 · 字 14.5 / 500</td></tr>
+          <tr><th>分组</th><td>两条 1px 细线（墨 14%），左右缩进 10、上下各留 4：新建 · 导入 · 导出 ｜ 选择文件夹 · 主页设置 ｜ 关于纸页</td></tr>
+          <tr><th>主操作</th><td>新建书架：朱砂 <code>#B23A2A</code>、600，图标同色</td></tr>
+          <tr><th>按下</th><td>行底朱砂 8%、圆角 8；菜单打开期间 ⋮ 保持 14% 墨底</td></tr>
+          <tr><th>出现</th><td>140ms：透明度 0→1、上移 6px→0；收起不播动画（点外面、Esc、选中任一项）</td></tr>
+          <tr><th>无障碍</th><td><code>role=menu</code> / <code>role=menuitem</code> / <code>role=separator</code>；⋮ 带 <code>aria-haspopup</code> 与 <code>aria-expanded</code>；焦点进第一项，↑↓ 移动，Esc 收起</td></tr>
+        </tbody>
+      </table>
+
+      <ul class="rule-list">
+        <li><em>留在按钮下方。</em>⋮ 在右上角，菜单就从右上角出来：右缘距屏幕 12、顶边在顶栏下 4，遮住的是书架第三列的一角，不是整页。底部弹层留给「目录、设置」这类有内容的面板。</li>
+        <li><em>顺序不动，只分主次。</em>六项还是原来的六项和原来的顺序，老用户不用重新找；两条细线把「书架操作 / 文件与主页 / 关于纸页」分开，新建书架点成朱砂。</li>
+        <li><em>一行一件事，行高 46。</em>左图标 18、间距 11、字 14.5；按下整行铺 8% 朱砂，不再用系统的灰色水波纹。</li>
+        <li><em>出现只动透明度和 6px。</em>不做缩放——缩放会让文字在这 140ms 里发虚、结束再跳清；收起干脆，不拖尾。</li>
+        <li><em>不用蒙层。</em>书架的其余部分保持可见，只是暂时不响应（整屏由一层透明层接住点击）；少一次全屏变暗，也少一层闪烁。</li>
+      </ul>
+    </section>
+
+    <!-- ============ 新建书架 ============ -->
+    <section class="block" id="new" aria-labelledby="new-h">
+      <h2 id="new-h">新建书架</h2>
+      <p class="block-lede">从底部升起，和目录、跳页、主页设置是同一套纸面弹层。输入框自动聚焦、默认名全选；校验写在输入框下面，不再靠 Toast，也不会在出错时把弹层关掉。</p>
+
+      <table class="states" aria-label="输入框的几种状态">
+        <thead><tr><th>状态</th><th>输入框</th><th>下方提示</th><th>创建</th></tr></thead>
+        <tbody>
+          <tr><td>刚打开 ·「新书架」全选</td><td>聚焦：朱砂描边 + 1px 内环</td><td class="mut">1–12 个字，不能和已有书架重名。</td><td>朱砂实底，可点</td></tr>
+          <tr><td>为空 / 只有空格</td><td>聚焦朱砂，否则墨描边；不报错</td><td class="mut">给书架起个名字。</td><td>置灰：纸色底 + 灰字</td></tr>
+          <tr><td>重名</td><td>朱砂描边常亮</td><td class="acc">已有同名书架，换一个名字。</td><td>置灰</td></tr>
+          <tr><td>超过 12 个字</td><td>朱砂描边；字数 13/12 变朱砂</td><td class="acc">最多 12 个字，现在 13 个。</td><td>置灰</td></tr>
+          <tr><td>合法（输入中）</td><td>聚焦：朱砂描边</td><td class="mut">1–12 个字，不能和已有书架重名。</td><td>朱砂实底，可点</td></tr>
+        </tbody>
+      </table>
+
+      <table class="usage-table" aria-label="新建书架弹层规格">
+        <tbody>
+          <tr><th>弹层</th><td>贴屏幕底 · 顶圆角 16 · 底 <code>#FBF7EC</code> · 顶边 1px 墨 28% · 上投阴影 · 下留 26 给手势区 · 握柄 32×4</td></tr>
+          <tr><th>标题行</th><td>宋体 19 / 700「新建书架」· 右侧 ×（36，热区 44）</td></tr>
+          <tr><th>字段头</th><td>左「书架名称」12 / 500 墨 55% · 右字数「3/12」11.5 等宽；超过 12 才变朱砂</td></tr>
+          <tr><th>输入框</th><td>高 50 · 圆角 10 · 底 <code>#F4EEE0</code> · 1px 墨 28% 描边；聚焦 / 出错：朱砂描边 + 1px 内环；宋体 17 / 600；占位「例如：睡前读物」；光标朱砂，选中 18% 朱砂</td></tr>
+          <tr><th>提示行</th><td>11.5 · 最小高 18（出错不跳版）；普通墨 55%，重名 / 超长用朱砂</td></tr>
+          <tr><th>按钮</th><td>高 48 · 圆角 10 · 等宽、间距 10；取消 = 纸色 + 1px 描边；创建 = 朱砂实底；不可用 = 纸色 6% 底 + 灰字</td></tr>
+          <tr><th>动效</th><td>蒙层墨 42%、180ms 淡入；弹层 240ms 从底升起 <code>cubic-bezier(.2,.8,.25,1)</code>；收起 180ms</td></tr>
+          <tr><th>键盘</th><td>自动聚焦并弹出系统键盘，弹层贴在键盘上方（adjustResize）；回车 / 键盘「完成」=「创建」</td></tr>
+        </tbody>
+      </table>
+
+      <ul class="rule-list">
+        <li><em>默认名永远合法。</em>打开时填「新书架」并全选；如果已经有了，就自动顺延成「新书架 2」「新书架 3」……。想直接用默认名，点一下「创建」就完成；想改，直接打字就替换。</li>
+        <li><em>校验边输边做，写在输入框下面。</em>首尾空格自动去掉；为空不报红，只是不能创建；重名和超过 12 个字才用朱砂提示；「创建」随合法性亮灭——不再用「名称为空或已存在」的 Toast，更不会在出错时把弹层关掉、让输入白打。</li>
+        <li><em>字数写在右上角。</em>「3/12」等宽数字；超过 12 才变朱砂。不截断输入：多打的字留在框里，由用户自己删，不用猜为什么按不进去。</li>
+        <li><em>只有成功才收起。</em>创建成功：弹层收起，新书架出现在第一格（文件夹书架图标 + 空书架），底部提示「已新建书架「…」」。取消、×、点蒙层、返回键都直接收起，不保存。</li>
+        <li><em>键盘回车就是「创建」。</em>输入框自动聚焦并弹出系统键盘，弹层贴着键盘上方；键盘右下角是「完成」，按回车等于点「创建」。收起后焦点回到 ⋮。</li>
+        <li><em>蒙层只做一件事。</em>墨色 42% 的一层，180ms 淡入；弹层 240ms 从底部升起，和目录、设置同一套曲线；弹层打开时背景屏幕加 <code>inert</code>，读屏不会跑到后面的书架上。</li>
+      </ul>
+    </section>
+
+    <!-- ============ 规格 ============ -->
+    <section class="block" id="spec" aria-labelledby="spec-h">
+      <h2 id="spec-h">Android 实现要点</h2>
+      <p class="block-lede">不引入任何资源文件：菜单用 PopupWindow + 程序化 LinearLayout；新建书架沿用现有的 sheet()，把 EditText、提示和按钮换掉，校验放进 TextWatcher。</p>
+      <div class="code-block">
+        <header><b>Android 实现要点</b><button class="copy-btn" data-copy="code-android">复制</button></header>
+        <pre id="code-android">// 1) ⋮ 菜单：不用系统 PopupMenu，换成「纸签」：PopupWindow + 程序化 LinearLayout
+LinearLayout card = new LinearLayout(this); card.setOrientation(VERTICAL);
+card.setBackground(shape(card(), 12, line()));             // 纸卡底、12 圆角、1px 描边
+card.setPadding(dp(4), dp(6), dp(4), dp(6)); card.setElevation(dp(8));
+String[] items = {"新建书架", "导入书架", "导出书架", "选择文件夹", "主页设置", "关于纸页"};
+for (int i = 0; i &lt; items.length; i++) {
+    if (i == 3 || i == 5) card.addView(menuRule());        // 两条细线分三组
+    View row = menuRow(items[i], i == 0);                  // 46 高，图标 18 + 字 14.5；i == 0 用 accent()
+    row.setOnClickListener(v -&gt; { pop.dismiss(); onMenu(items[i]); });
+    card.addView(row);
+}
+PopupWindow pop = new PopupWindow(card, dp(216), ViewGroup.LayoutParams.WRAP_CONTENT, true);
+pop.setBackgroundDrawable(new ColorDrawable(0));           // 透明底，点外面才会关闭
+pop.setOutsideTouchable(true);
+pop.showAsDropDown(menuBtn, -dp(4), dp(4), Gravity.END);   // 右缘距屏幕 12，顶栏下 4
+
+// 2) 新建书架：沿用 sheet()，只换输入、提示和按钮
+EditText input = new EditText(this);
+input.setText(freeName(shelfNames(), "新书架"));            // 已有同名就自动叫「新书架 2」
+input.selectAll(); input.setSingleLine(true);
+input.setImeOptions(EditorInfo.IME_ACTION_DONE);
+input.setBackground(shape(papers[theme], 10, line()));     // 不再用默认下划线
+input.setTypeface(Typeface.SERIF, Typeface.BOLD); input.setTextSize(17);
+input.setPadding(dp(14), 0, dp(14), 0); input.setTextColor(ink());
+
+TextView helper = label("1–12 个字，不能和已有书架重名。", 12, muted());
+TextView create = label("创建", 15, 0xfffff9f0);           // 48 高、10 圆角、等宽
+create.setGravity(Gravity.CENTER);
+input.addTextChangedListener(new TextWatcher() {
+    public void afterTextChanged(Editable e) {
+        String name = input.getText().toString().trim();
+        String err = name.length() &gt; 12 ? "最多 12 个字，现在 " + name.length() + " 个。"
+                   : shelfNames().contains(name) ? "已有同名书架，换一个名字。" : "";
+        boolean ok = !name.isEmpty() &amp;&amp; err.isEmpty();
+        helper.setText(err.isEmpty() ? (name.isEmpty() ? "给书架起个名字。" : "1–12 个字，不能和已有书架重名。") : err);
+        helper.setTextColor(err.isEmpty() ? muted() : accent());
+        input.setBackground(shape(papers[theme], 10, err.isEmpty() ? line() : accent()));   // 聚焦时换成 accent()
+        create.setEnabled(ok);
+        create.setBackground(shape(ok ? accent() : 0x0e2b261f, 10, ok ? 0 : line()));
+        create.setTextColor(ok ? 0xfffff9f0 : muted());
+    }
+});
+create.setOnClickListener(v -&gt; { if (saveShelf(input.getText().toString().trim())) dialog.dismiss(); });
+// 键盘：「完成」就是创建；弹层贴着键盘上方
+dialog.getWindow().setSoftInputMode(SOFT_INPUT_ADJUST_RESIZE | SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+input.setOnEditorActionListener((v, id, e) -&gt; { create.performClick(); return true; });</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>纸页 · 本地文档阅读器</span>
+    <span>选项菜单与新建书架 · 2026</span>
+  </footer>
+</div>
+
+<script>
+'use strict';
+
+/* ============ 数据 ============ */
+const BOOKS = [
+  { kicker: 'GPT回答', title: '人应该怎样度过一生', pct: 100 },
+  { kicker: '', title: 'GPT给全国大学生的一封信', pct: 100 },
+  { kicker: '', title: 'Hello-Agent', pct: 0 },
+  { kicker: '', title: 'zero-to-SGLang', pct: 0 },
+  { kicker: '', title: '如何打造我们的人生OS', pct: 0 },
+];
+const MAX = 12;
+const MENU = [
+  { g: 1, a: 'mi-new', ic: 'plus', t: '新建书架', cls: 'primary' },
+  { g: 1, a: 'mi-import', ic: 'import', t: '导入书架' },
+  { g: 1, a: 'mi-export', ic: 'export', t: '导出书架' },
+  { g: 2, a: 'mi-folder', ic: 'folder', t: '选择文件夹' },
+  { g: 2, a: 'mi-home', ic: 'sliders', t: '主页设置' },
+  { g: 3, a: 'mi-about', ic: 'info', t: '关于纸页' },
+];
+
+const state = { menu: false, sheet: false, closing: false, shelves: [], name: '', fresh: null, last: '', pendingToast: null };
+let closeTimer = null;
+
+const vp = document.getElementById('vp');
+const statusEl = document.getElementById('status');
+
+/* ============ 小工具 ============ */
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function ic(name, size) { return `<svg class="ic" style="width:${size}px;height:${size}px" aria-hidden="true"><use href="#i-${name}"/></svg>`; }
+function prefersReduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
+function statusbar() {
+  return `<div class="statusbar" aria-hidden="true">
+    <span class="sb-time">4:25</span>
+    <span class="punch"></span>
+    <span class="sb-right">
+      <svg class="sb-ic" viewBox="0 0 16 11" style="width:15px"><rect x="0" y="7.4" width="2.4" height="3.6" rx=".8"/><rect x="4.2" y="5.2" width="2.4" height="5.8" rx=".8"/><rect x="8.4" y="2.8" width="2.4" height="8.2" rx=".8"/><rect x="12.6" y=".4" width="2.4" height="10.6" rx=".8"/></svg>
+      <svg class="sb-ic" viewBox="0 0 16 12" style="width:15px" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.6 4.3a9 9 0 0 1 12.8 0"/><path d="M4.2 7.1a5.2 5.2 0 0 1 7.6 0"/><circle cx="8" cy="10" r="1.25" fill="currentColor" stroke="none"/></svg>
+      <span class="sb-batt">86<svg viewBox="0 0 24 12" fill="none"><rect x=".8" y=".8" width="20" height="10.4" rx="3" stroke="currentColor" stroke-width="1.4" opacity=".55"/><rect x="2.8" y="2.8" width="16" height="6.4" rx="1.4" fill="currentColor"/><path d="M22.4 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".55"/></svg></span>
+    </span>
+  </div>`;
+}
+
+function toast(msg) {
+  vp.querySelectorAll('.toast').forEach(t => t.remove());
+  const d = document.createElement('div');
+  d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg;
+  vp.appendChild(d);
+  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 240); }, 1900);
+}
+
+/* ============ 校验 ============ */
+function validate(raw) {
+  const name = String(raw == null ? '' : raw).trim();
+  const len = name.length;
+  if (!name) return { ok: false, kind: 'empty', len, name, err: false, helper: '给书架起个名字。' };
+  if (len > MAX) return { ok: false, kind: 'long', len, name, err: true, helper: `最多 ${MAX} 个字，现在 ${len} 个。` };
+  if (state.shelves.indexOf(name) >= 0) return { ok: false, kind: 'dup', len, name, err: true, helper: '已有同名书架，换一个名字。' };
+  return { ok: true, kind: 'ok', len, name, err: false, helper: '1–12 个字，不能和已有书架重名。' };
+}
+
+function defaultName() {
+  const base = '新书架';
+  if (state.shelves.indexOf(base) < 0) return base;
+  for (let i = 2; i < 100; i++) if (state.shelves.indexOf(base + ' ' + i) < 0) return base + ' ' + i;
+  return base;
+}
+
+/* ============ 渲染 ============ */
+function screenHTML() {
+  const shelves = state.shelves.map(name => `<div class="card sh-card${state.fresh === name ? ' fresh' : ''}">
+    <button class="card-btn" data-a="open-shelf" data-name="${esc(name)}" aria-label="打开书架 ${esc(name)}">
+      <span class="cover">${ic('shelf-folder', 42)}<span class="bk-name">${esc(name)}</span></span>
+    </button>
+    <span class="track" aria-hidden="true"><i style="width:0%"></i></span><span class="cmeta">空书架</span>
+  </div>`).join('');
+  const books = BOOKS.map(b => `<div class="card">
+    <button class="card-btn" data-a="open-book" data-name="${esc(b.title)}" aria-label="打开《${esc(b.title)}》">
+      <span class="cover">${b.kicker ? `<span class="bk-kick">${esc(b.kicker)}</span>` : ''}<span class="bk-name">${esc(b.title)}</span></span>
+    </button>
+    <span class="track" aria-hidden="true"><i style="width:${b.pct}%"></i></span>
+    <span class="cmeta${b.pct ? ' read' : ''}">${b.pct ? '已读 ' + b.pct + '%' : '未读'}</span>
+  </div>`).join('');
+  return `<header class="appbar">
+      <div class="shelf-title"><h1>纸页 · 书架</h1><p>${BOOKS.length} 本 · 本地文件夹</p></div>
+      <button class="icon-btn" data-a="menu-btn" aria-label="书架菜单" aria-haspopup="menu" aria-expanded="${state.menu}">${ic('dots', 20)}</button>
+    </header>
+    <div class="scroll">
+      <div class="hint-row">全部文档 · 拖到这里移回主页</div>
+      <div class="grid" role="list">${shelves}${books}</div>
+    </div>`;
+}
+
+function menuHTML() {
+  if (!state.menu) return '';
+  let rows = '';
+  MENU.forEach((m, i) => {
+    if (i > 0 && m.g !== MENU[i - 1].g) rows += '<div class="mi-sep" role="separator"></div>';
+    rows += `<button class="mi${m.cls ? ' ' + m.cls : ''}" role="menuitem" data-a="${m.a}">${ic(m.ic, 18)}<span>${m.t}</span></button>`;
+  });
+  return `<div class="menu-layer"><div class="menu-catch" data-a="close-menu" aria-hidden="true"></div>
+    <div class="menu" role="menu" aria-label="书架菜单">${rows}</div></div>`;
+}
+
+function sheetHTML() {
+  if (!state.sheet) return '';
+  return `<div class="backdrop" data-a="close-sheet" aria-hidden="true"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grip" aria-hidden="true"></div>
+    <div class="sheet-head"><h2 id="sheetTitle">新建书架</h2><button class="icon-btn sm" data-a="close-sheet" aria-label="关闭">${ic('x', 18)}</button></div>
+    <div class="sheet-body">
+      <div class="field-meta"><label for="sh-name">书架名称</label><span class="cnt" id="cnt">0/12</span></div>
+      <input id="sh-name" class="text-input" type="text" value="${esc(state.name)}" placeholder="例如：睡前读物" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="helper">
+      <p class="helper" id="helper" aria-live="polite"></p>
+      <div class="btn-row">
+        <button class="btn btn-ghost" data-a="close-sheet">取消</button>
+        <button class="btn btn-accent" id="create" data-a="create">创建</button>
+      </div>
+    </div>
+  </section>`;
+}
+
+function updateStatus(v) {
+  if (!statusEl) return;
+  if (state.sheet) {
+    const input = vp.querySelector('#sh-name');
+    v = v || validate(input ? input.value : '');
+    const shown = v.name ? `「${esc(v.name)}」` : '空';
+    const tag = v.ok ? '可创建' : v.kind === 'empty' ? '先起个名字' : v.kind === 'long' ? '超过 12 个字' : '重名，不能创建';
+    statusEl.innerHTML = `新建书架 · 名称 ${shown} · <b>${v.len}/${MAX}</b> · ${tag}`;
+  } else if (state.menu) {
+    statusEl.innerHTML = `纸签菜单已打开 · 6 项分 3 组 · 点一项或点别处收起`;
+  } else {
+    statusEl.innerHTML = `现在：<b>菜单收起</b> · 书架 ${state.shelves.length} 个` + (state.last ? ` · 上次：<b>${esc(state.last)}</b>` : '');
+  }
+}
+
+function render() {
+  clearTimeout(closeTimer);
+  state.closing = false;
+  const oldScroll = vp.querySelector('.scroll');
+  const top = oldScroll ? oldScroll.scrollTop : 0;
+  const hadSheet = !!vp.querySelector('.sheet');
+  const html = statusbar()
+    + `<div class="screen"${(state.sheet || state.menu) ? ' inert aria-hidden="true"' : ''}>${screenHTML()}</div>`
+    + menuHTML() + sheetHTML()
+    + '<div class="gesture" aria-hidden="true"></div>';
+  state.fresh = null;
+  vp.innerHTML = html;
+  const sc = vp.querySelector('.scroll'); if (sc) sc.scrollTop = top;
+  if (state.menu && !state.sheet) {
+    const first = vp.querySelector('.mi'); if (first) first.focus({ preventScroll: true });
+  }
+  if (state.sheet) {
+    const input = vp.querySelector('#sh-name');
+    input.focus({ preventScroll: true }); input.select();
+    onInput();
+  } else if (hadSheet) {
+    const btn = vp.querySelector('[data-a="menu-btn"]'); if (btn) btn.focus({ preventScroll: true });
+  }
+  updateStatus();
+}
+
+/* ============ 交互 ============ */
+function openMenu() { state.sheet = false; state.menu = true; render(); }
+function closeMenu(refocus) {
+  state.menu = false; render();
+  if (refocus) { const b = vp.querySelector('[data-a="menu-btn"]'); if (b) b.focus({ preventScroll: true }); }
+}
+function openSheet() { state.menu = false; state.sheet = true; state.name = defaultName(); render(); }
+
+function closeSheet(cb) {
+  if (!state.sheet || state.closing) return;
+  const done = () => {
+    clearTimeout(closeTimer);
+    state.closing = false; state.sheet = false;
+    if (cb) cb();
+    const msg = state.pendingToast; state.pendingToast = null;
+    render();
+    if (msg) toast(msg);
+  };
+  const sheet = vp.querySelector('.sheet'), bd = vp.querySelector('.backdrop');
+  if (!sheet || prefersReduced()) { done(); return; }
+  state.closing = true;
+  bd.classList.add('closing'); sheet.classList.add('closing');
+  clearTimeout(closeTimer);
+  closeTimer = setTimeout(done, 190);
+}
+
+function onInput() {
+  const input = vp.querySelector('#sh-name'); if (!input) return;
+  const v = validate(input.value);
+  const cnt = vp.querySelector('#cnt'), helper = vp.querySelector('#helper'), create = vp.querySelector('#create');
+  cnt.textContent = v.len + '/' + MAX;
+  cnt.classList.toggle('over', v.len > MAX);
+  helper.textContent = v.helper;
+  helper.classList.toggle('err', v.err);
+  input.classList.toggle('err', v.err);
+  create.disabled = !v.ok;
+  updateStatus(v);
+}
+
+function tryCreate() {
+  if (state.closing) return;
+  const input = vp.querySelector('#sh-name'); if (!input) return;
+  const v = validate(input.value);
+  if (!v.ok) { input.focus({ preventScroll: true }); return; }
+  const name = v.name;
+  closeSheet(() => {
+    state.shelves.unshift(name);
+    state.fresh = name;
+    state.last = `已新建「${name}」`;
+    state.pendingToast = `已新建书架「${name}」`;
+  });
+}
+
+vp.addEventListener('click', e => {
+  const a = e.target.closest('[data-a]');
+  if (!a) return;
+  if (state.closing) return;
+  const act = a.dataset.a;
+  if (act === 'menu-btn') { state.menu ? closeMenu(true) : openMenu(); return; }
+  if (act === 'close-menu') { closeMenu(true); return; }
+  if (act === 'mi-new') { openSheet(); return; }
+  if (act === 'mi-import' || act === 'mi-export' || act === 'mi-folder' || act === 'mi-home' || act === 'mi-about') {
+    const label = MENU.find(m => m.a === act).t;
+    state.menu = false; state.last = `点了「${label}」`; render();
+    toast(act === 'mi-about' ? '纸页 · 本地文档阅读器' : `原型演示：${label}`);
+    return;
+  }
+  if (act === 'close-sheet') { closeSheet(); return; }
+  if (act === 'create') { tryCreate(); return; }
+  if (act === 'open-book') { toast(`原型演示：打开《${a.dataset.name}》`); return; }
+  if (act === 'open-shelf') { toast(`原型演示：打开书架「${a.dataset.name}」`); }
+});
+
+vp.addEventListener('input', e => { if (e.target && e.target.id === 'sh-name') onInput(); });
+
+vp.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (state.sheet && !state.closing) { e.preventDefault(); closeSheet(); }
+    else if (state.menu) { e.preventDefault(); closeMenu(true); }
+    return;
+  }
+  if (e.key === 'Enter' && e.target && e.target.id === 'sh-name') {
+    e.preventDefault();
+    tryCreate();
+    return;
+  }
+  if (state.menu && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End')) {
+    e.preventDefault();
+    const items = [...vp.querySelectorAll('.mi')];
+    const i = items.indexOf(document.activeElement);
+    let n = i;
+    if (e.key === 'ArrowDown') n = (i + 1 + items.length) % items.length;
+    if (e.key === 'ArrowUp') n = (i - 1 + items.length) % items.length;
+    if (e.key === 'Home') n = 0;
+    if (e.key === 'End') n = items.length - 1;
+    items[n].focus();
+  }
+});
+
+document.querySelectorAll('[data-demo]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const v = btn.dataset.demo;
+    if (v === 'menu') { state.menu = true; state.sheet = false; state.closing = false; render(); }
+    else if (v === 'new') { state.menu = false; state.sheet = true; state.closing = false; state.name = defaultName(); render(); }
+    else if (v === 'reset') {
+      state.menu = false; state.sheet = false; state.closing = false;
+      state.shelves = []; state.name = ''; state.fresh = null; state.last = ''; state.pendingToast = null;
+      render();
+    }
+  });
+});
+
+document.querySelectorAll('.copy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const el = document.getElementById(btn.dataset.copy);
+    if (!el) return;
+    const text = el.textContent;
+    const done = () => { const old = btn.textContent; btn.textContent = '已复制'; setTimeout(() => { btn.textContent = old; }, 1400); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done);
+    else done();
+  });
+});
+
+/* 小屏缩放手机 */
+function fitPhone() {
+  const card = document.querySelector('.phone-col');
+  const fit = card.querySelector('.phone-fit');
+  const phone = fit.querySelector('.phone');
+  const avail = fit.clientWidth || card.clientWidth;
+  const s = Math.min(1, avail / 370);
+  phone.style.transform = s < 1 ? 'scale(' + s + ')' : 'none';
+  fit.style.height = (810 * s) + 'px';
+}
+window.addEventListener('resize', fitPhone);
+
+render();
+fitPhone();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPhone);
+</script>
+</body>
+</html>

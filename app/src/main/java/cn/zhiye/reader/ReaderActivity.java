@@ -195,16 +195,7 @@ public class ReaderActivity extends Activity {
         TextView meta=label("",12,muted());titles.addView(meta);
         TextView menu=label("⋮",26,ink());menu.setGravity(Gravity.CENTER);menu.setContentDescription("书架菜单");
         head.addView(menu,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        menu.setOnClickListener(v->{
-            PopupMenu pop=new PopupMenu(this,v);
-            pop.getMenu().add("新建书架");pop.getMenu().add("导入书架");pop.getMenu().add("导出书架");pop.getMenu().add("选择文件夹");pop.getMenu().add("主页设置");pop.getMenu().add("关于纸页");
-            pop.setOnMenuItemClickListener(item->{
-                String t=item.getTitle().toString();
-                if(t.equals("新建书架"))newShelf();else if(t.equals("导入书架"))importChoice();else if(t.equals("导出书架"))exportChoice();else if(t.equals("选择文件夹"))choose();else if(t.equals("主页设置"))homeSettings();
-                else new AlertDialog.Builder(this).setTitle("纸页").setMessage("本地文档阅读器").setPositiveButton("关闭",null).show();
-                return true;
-            });pop.show();
-        });
+        menu.setOnClickListener(v->showShelfMenu(menu));
         String tree=prefs().getString("tree","");
         ArrayList<Book> books=new ArrayList<>();
         if(!tree.isEmpty())try{
@@ -215,6 +206,103 @@ public class ReaderActivity extends Activity {
         meta.setText(books.size()+" 本 · "+(tree.isEmpty()?"未选择文件夹":"本地文件夹"));
         rule(box);
         renderShelfItems(box,books);
+    }
+
+    private void shelfMenuAction(int item){
+        switch(item){
+            case 0:newShelf();break;
+            case 1:importChoice();break;
+            case 2:exportChoice();break;
+            case 3:choose();break;
+            case 4:homeSettings();break;
+            case 5:
+                try{
+                    startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Cpanoe/Android-Document-Viewer")));
+                }catch(ActivityNotFoundException e){message("未找到可打开网页的应用");}
+                break;
+        }
+    }
+    private void showShelfMenu(View anchor){
+        anchor.setBackground(shape(line(),8,0));
+        LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);
+        outer.setClipChildren(false);outer.setClipToPadding(false);
+        View tip=new View(this){
+            final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+            protected void onDraw(Canvas canvas){
+                float x=getWidth()-dp(26);
+                Path triangle=new Path();triangle.moveTo(x-dp(6),getHeight());
+                triangle.lineTo(x,dp(1));triangle.lineTo(x+dp(6),getHeight());
+                p.setColor(line());p.setStyle(Paint.Style.FILL);canvas.drawPath(triangle,p);
+                triangle.reset();triangle.moveTo(x-dp(5),getHeight());
+                triangle.lineTo(x,dp(2));triangle.lineTo(x+dp(5),getHeight());
+                p.setColor(card());canvas.drawPath(triangle,p);
+            }
+        };
+        outer.addView(tip,new LinearLayout.LayoutParams(-1,dp(7)));
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+        panel.setBackground(shape(card(),12,line()));panel.setElevation(dp(8));
+        panel.setPadding(dp(4),dp(6),dp(4),dp(6));outer.addView(panel,new LinearLayout.LayoutParams(-1,-2));
+        android.widget.PopupWindow pop=new android.widget.PopupWindow(outer,dp(216),-2,true);
+        pop.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        pop.setOutsideTouchable(true);
+        pop.setOnDismissListener(()->anchor.setBackgroundColor(0));
+        String[] names={"新建书架","导入书架","导出书架","选择文件夹","主页设置","关于纸页"};
+        for(int i=0;i<names.length;i++){
+            if(i==3 || i==5){
+                View divider=new View(this);divider.setBackgroundColor(line());
+                LinearLayout.LayoutParams d=new LinearLayout.LayoutParams(-1,dp(1));
+                d.setMargins(dp(10),dp(4),dp(10),dp(4));panel.addView(divider,d);
+            }
+            final int action=i;
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(12),0,dp(12),0);
+            panel.addView(row,new LinearLayout.LayoutParams(-1,dp(46)));
+            row.addView(new MenuIcon(i,i==0?accent():muted()),new LinearLayout.LayoutParams(dp(18),dp(18)));
+            TextView text=label(names[i],14,i==0?accent():ink());
+            text.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            text.setPadding(dp(11),0,0,0);row.addView(text);
+            row.setBackground(shape(0x00000000,8,0));
+            row.setOnTouchListener((v,event)->{
+                int a=event.getActionMasked();
+                if(a==MotionEvent.ACTION_DOWN)v.setBackground(shape((accent() & 0x00ffffff)|0x14000000,8,0));
+                if(a==MotionEvent.ACTION_UP || a==MotionEvent.ACTION_CANCEL)v.setBackground(shape(0,8,0));
+                return false;
+            });
+            row.setOnClickListener(v->{pop.dismiss();shelfMenuAction(action);});
+        }
+        pop.showAsDropDown(anchor,dp(4),dp(4),Gravity.END);
+        outer.setAlpha(0f);outer.setTranslationY(-dp(6));
+        outer.animate().alpha(1f).translationY(0).setDuration(140)
+          .setInterpolator(new android.view.animation.PathInterpolator(.2f,.8f,.25f,1f)).start();
+    }
+    private class MenuIcon extends View {
+        final int kind,color;
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        MenuIcon(int kind,int color){super(ReaderActivity.this);this.kind=kind;this.color=color;}
+        void path(Canvas c,float... xy){
+            Path path=new Path();path.moveTo(xy[0],xy[1]);
+            for(int j=2;j<xy.length;j+=2)path.lineTo(xy[j],xy[j+1]);
+            c.drawPath(path,p);
+        }
+        protected void onDraw(Canvas c){
+            c.save();c.scale(getWidth()/24f,getHeight()/24f);
+            p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);
+            p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+            switch(kind){
+                case 0:path(c,12,4,12,20);path(c,4,12,20,12);break;
+                case 1:path(c,4,15,4,20,20,20,20,15);path(c,12,3,12,15,7,10);path(c,12,15,17,10);break;
+                case 2:path(c,4,15,4,20,20,20,20,15);path(c,12,16,12,4,7,9);path(c,12,4,17,9);break;
+                case 3:path(c,3,19,3,6,10,6,12,9,21,9,21,19,3,19);break;
+                case 4:path(c,3,6,21,6);path(c,3,12,21,12);path(c,3,18,21,18);
+                    for(int[] a:new int[][]{{8,6},{16,12},{10,18}}){
+                        p.setStyle(Paint.Style.FILL);p.setColor(card());c.drawCircle(a[0],a[1],2.7f,p);
+                        p.setStyle(Paint.Style.STROKE);p.setColor(color);c.drawCircle(a[0],a[1],2.7f,p);
+                    }break;
+                case 5:c.drawCircle(12,12,9,p);path(c,12,11,12,17);
+                    p.setStyle(Paint.Style.FILL);c.drawCircle(12,7.5f,1,p);break;
+            }
+            c.restore();
+        }
     }
 
     private static class ShelfNode {
