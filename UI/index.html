@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸页 · 阅读器界面改版</title>
+<meta name="description" content="纸页阅读器界面改版：6 个可操作的设备原型与改版说明">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<style>
+/* ==========================================================================
+   纸页 · 阅读器界面改版 — 展示页 + 6 个可交互设备原型
+   纸质书方向：纸色三种（米白 / 护眼 / 夜间）+ 墨色宋体 + 唯一强调色朱砂红
+   ========================================================================== */
+
+:root {
+  --sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", "Noto Sans SC", serif;
+
+  /* 展板（纸样）固定配色 */
+  --bd-bg: #E8E1D1;
+  --bd-ink: #241F19;
+  --bd-ink2: #463E33;
+  --bd-muted: #6B6152;
+  --bd-faint: #7E7463;
+  --bd-line: rgba(36, 31, 25, .15);
+  --bd-line2: rgba(36, 31, 25, .34);
+  --bd-accent: #B23A2A;
+
+  --ease: cubic-bezier(.2, .8, .25, 1);
+  --read-fs: 17px;
+  --read-lh: 1.95;
+  --tab-ch: 4;
+}
+
+/* 纸色主题（作用于手机屏幕内的全部 --paper-* 变量） */
+:root, [data-paper="cream"] {
+  --paper: #F4EEE0;
+  --paper-card: #FBF7EC;
+  --paper-ink: #2B261F;
+  --paper-muted: #6E6455;
+  --paper-faint: #7A7061;
+  --paper-line: rgba(43, 38, 31, .14);
+  --paper-line2: rgba(43, 38, 31, .28);
+  --accent: #B23A2A;
+  --accent-ink: #FFF9F0;
+  --accent-soft: rgba(178, 58, 42, .08);
+}
+[data-paper="green"] {
+  --paper: #E3EAD8;
+  --paper-card: #EEF3E6;
+  --paper-ink: #253024;
+  --paper-muted: #5F6D5C;
+  --paper-faint: #6C7967;
+  --paper-line: rgba(37, 48, 36, .15);
+  --paper-line2: rgba(37, 48, 36, .28);
+  --accent: #B23A2A;
+  --accent-ink: #FBFFF6;
+  --accent-soft: rgba(178, 58, 42, .08);
+}
+[data-paper="dark"] {
+  --paper: #1B1A17;
+  --paper-card: #23211D;
+  --paper-ink: #DDD6C9;
+  --paper-muted: #9A9183;
+  --paper-faint: #8B8376;
+  --paper-line: rgba(255, 255, 255, .11);
+  --paper-line2: rgba(255, 255, 255, .24);
+  --accent: #DE6A57;
+  --accent-ink: #1B1210;
+  --accent-soft: rgba(222, 106, 87, .13);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html:has(body) { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bd-bg);
+  color: var(--bd-ink);
+  font-family: var(--sans);
+  line-height: 1.5;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+/* 整页一层很轻的纸纹颗粒 */
+body::after {
+  content: "";
+  position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: .07; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+h1, h2, h3, p { margin: 0; }
+button {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+button:disabled { cursor: default; }
+input { font: inherit; }
+code { font-family: var(--sans); }
+svg { flex: none; }
+a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ic {
+  display: inline-block; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; overflow: visible;
+}
+
+/* ==========================================================================
+   展示页
+   ========================================================================== */
+.page { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 0 28px; }
+
+.mast-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 26px 0 18px; border-bottom: 1px solid var(--bd-line2); }
+.mast-name { font-family: var(--serif); font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.mast-nav { display: flex; gap: 24px; }
+.mast-nav a { color: var(--bd-muted); text-decoration: none; font-size: 13px; transition: color .15s; }
+.mast-nav a:hover { color: var(--bd-ink); }
+.masthead h1 { margin-top: 56px; font-family: var(--serif); font-size: clamp(42px, 7.2vw, 96px); line-height: 1.12; font-weight: 700; letter-spacing: -.03em; color: var(--bd-ink); }
+.mast-lede { margin-top: 26px; max-width: 600px; font-size: 16px; line-height: 1.85; color: var(--bd-muted); }
+
+.screens { display: flex; flex-wrap: wrap; justify-content: center; gap: 76px 36px; padding-top: 80px; scroll-margin-top: 24px; }
+.device-card { width: 376px; flex: none; }
+.phone-fit { display: flex; justify-content: center; position: relative; }
+.phone {
+  flex: none; width: 370px; padding: 5px; border-radius: 54px; background: #1C1916;
+  box-shadow:
+    0 0 0 1px rgba(36, 31, 25, .5),
+    0 3px 6px rgba(36, 28, 16, .3),
+    0 42px 70px -34px rgba(36, 28, 16, .55);
+  transform-origin: top center;
+}
+.cap { margin-top: 32px; padding: 0 2px; }
+.cap h2 { font-family: var(--serif); font-size: 19px; font-weight: 700; letter-spacing: -.01em; color: var(--bd-ink); }
+.cap p { margin-top: 8px; font-size: 14px; line-height: 1.8; color: var(--bd-muted); }
+
+.demo-note { margin-top: 56px; max-width: 660px; padding-left: 14px; border-left: 2px solid var(--bd-line2); font-size: 13px; line-height: 1.8; color: var(--bd-muted); }
+
+.block { margin-top: 100px; scroll-margin-top: 24px; }
+.block h2 { font-family: var(--serif); font-size: clamp(26px, 3.2vw, 36px); font-weight: 700; letter-spacing: -.02em; color: var(--bd-ink); }
+.block-lede { margin-top: 10px; max-width: 620px; font-size: 14.5px; line-height: 1.8; color: var(--bd-muted); }
+
+.diff { width: 100%; margin-top: 28px; border-collapse: collapse; font-size: 13.5px; line-height: 1.75; }
+.diff thead th { text-align: left; vertical-align: bottom; padding: 0 20px 10px 0; border-bottom: 1px solid var(--bd-line2); font-size: 12px; font-weight: 600; color: var(--bd-muted); }
+.diff thead th:first-child { width: 118px; }
+.diff thead th:nth-child(2) { width: 39%; }
+.diff tbody th { text-align: left; vertical-align: top; padding: 15px 20px 15px 0; border-bottom: 1px solid var(--bd-line); font-weight: 600; color: var(--bd-ink); white-space: nowrap; }
+.diff tbody td { vertical-align: top; padding: 15px 20px 15px 0; border-bottom: 1px solid var(--bd-line); color: var(--bd-muted); }
+.diff tbody td:last-child { padding-right: 0; color: var(--bd-ink2); }
+
+.tokens { display: grid; grid-template-columns: 1.08fr 1.12fr 1fr; gap: 44px; margin-top: 30px; }
+.tok-col { min-width: 0; border-top: 1px solid var(--bd-line2); padding-top: 16px; }
+.tok-col h3 { margin-bottom: 10px; font-size: 13px; font-weight: 600; color: var(--bd-ink); }
+.sw-list { list-style: none; margin: 0; padding: 0; }
+.sw-list li { display: flex; align-items: center; gap: 10px; height: 33px; border-bottom: 1px solid var(--bd-line); font-size: 13px; }
+.sw-list li:last-child { border-bottom: 0; }
+.sw-list i { width: 18px; height: 18px; border-radius: 50%; background: var(--c); border: 1px solid var(--bd-line2); flex: none; }
+.sw-list span { flex: 1; color: var(--bd-ink2); }
+.sw-list code { font-size: 11.5px; color: var(--bd-muted); font-variant-numeric: tabular-nums; }
+.type-list, .spec-list { margin: 0; }
+.type-list > div, .spec-list > div { display: flex; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--bd-line); font-size: 13px; line-height: 1.7; }
+.type-list > div:last-child, .spec-list > div:last-child { border-bottom: 0; }
+.type-list dt, .spec-list dt { flex: none; width: 52px; padding-top: 2px; font-size: 12.5px; color: var(--bd-muted); }
+.type-list dd, .spec-list dd { margin: 0; min-width: 0; color: var(--bd-ink2); }
+.serif-demo { font-family: var(--serif); font-size: 17px; line-height: 1.9; color: var(--bd-ink); }
+.serif-demo strong { display: block; font-size: 20px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 4px; }
+.serif-demo em { font-style: normal; color: var(--bd-muted); }
+
+.foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 100px; padding: 20px 0 44px; border-top: 1px solid var(--bd-line); font-size: 12.5px; color: var(--bd-muted); }
+
+/* ==========================================================================
+   设备外壳 + 共用组件（手机屏幕内部一律使用 --paper-* 纸色变量）
+   ========================================================================== */
+.viewport {
+  width: 360px; height: 800px; border-radius: 49px; overflow: hidden; position: relative;
+  display: flex; flex-direction: column; background: var(--paper); color: var(--paper-ink);
+  font-family: var(--sans); font-size: 14px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+.viewport button { user-select: none; -webkit-user-select: none; }
+.viewport ::selection { background: var(--accent-soft); }
+.viewport input:focus-visible { outline: none; }
+.screen { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 16px 0; overscroll-behavior: contain; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+.shelf-scroll { padding: 8px 16px 32px; }
+
+.statusbar {
+  height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 18px 0 20px; font-size: 12.5px; font-weight: 600; letter-spacing: .01em;
+  color: var(--paper-ink); position: relative; z-index: 5;
+}
+.sb-time { font-variant-numeric: tabular-nums; }
+.punch { position: absolute; left: 50%; top: 9px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #16130F; box-shadow: inset 0 0 0 1px var(--paper-line2); }
+.sb-right { display: inline-flex; align-items: center; gap: 5px; }
+.sb-ic { display: block; fill: currentColor; height: 11px; width: auto; }
+.sb-batt { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; }
+.sb-batt svg { height: 11px; width: 21px; display: block; }
+
+.gesture { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 104px; height: 4px; border-radius: 99px; background: var(--paper-ink); opacity: .32; z-index: 80; pointer-events: none; }
+
+.appbar { height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 18px; }
+.appbar-title { flex: 1; min-width: 0; line-height: 1.2; }
+.shelf-title { flex: 1; min-width: 0; line-height: 1.2; }
+.shelf-title h1 { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: -.01em; color: var(--paper-ink); }
+.shelf-title p { margin-top: 3px; font-size: 11.5px; color: var(--paper-muted); font-variant-numeric: tabular-nums; }
+
+.icon-btn { width: 44px; height: 44px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--paper-ink); position: relative; transition: background-color .15s, transform .12s; }
+.icon-btn:active { background: var(--paper-line); transform: scale(.95); }
+.icon-btn.sm { width: 36px; height: 36px; border-radius: 8px; }
+.icon-btn.sm::after { content: ""; position: absolute; inset: -4px; }
+
+/* 弹层（纸面） */
+.backdrop { position: absolute; inset: 0; z-index: 35; background: rgba(24, 18, 10, .42); animation: fadeIn .18s ease both; }
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 40; max-height: 88%;
+  display: flex; flex-direction: column; border-radius: 16px 16px 0 0;
+  background: var(--paper-card); border-top: 1px solid var(--paper-line2);
+  box-shadow: 0 -22px 46px -18px rgba(30, 22, 12, .4);
+  animation: sheetUp .24s var(--ease) both;
+  padding-bottom: 22px;
+  color: var(--paper-ink);
+}
+.grip { width: 32px; height: 4px; border-radius: 99px; background: var(--paper-line2); margin: 8px auto 2px; flex: none; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 4px 18px; flex: none; }
+.sheet-head h2 { font-family: var(--serif); font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.sheet-body { padding: 4px 18px 8px; overflow-y: auto; font-size: 14px; scrollbar-width: none; }
+.sheet-body::-webkit-scrollbar { display: none; }
+.sheet-body.tight { padding: 2px 8px 6px; }
+
+.menu-row { display: flex; align-items: center; gap: 12px; width: 100%; height: 50px; padding: 0 8px; border-radius: 8px; text-align: left; transition: background-color .12s; }
+.menu-row:active { background: var(--accent-soft); }
+.menu-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--paper-line2); display: grid; place-items: center; color: var(--paper-ink); flex: none; }
+.menu-t { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; color: var(--paper-ink); }
+.menu-hint { font-size: 11.5px; color: var(--paper-muted); white-space: nowrap; }
+.menu-chev { color: var(--paper-faint); }
+
+.toast {
+  position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); z-index: 90;
+  max-width: 300px; padding: 9px 14px; border-radius: 8px; text-align: center;
+  background: var(--paper-ink); color: var(--paper); border: 1px solid var(--paper-line2);
+  font-size: 12.5px; font-weight: 500; line-height: 1.5;
+  animation: toastIn .2s var(--ease) both;
+  transition: opacity .2s, transform .2s;
+}
+.toast.out { opacity: 0; transform: translate(-50%, 6px); }
+
+/* 开关与分段控件（纸色） */
+.switch { position: relative; width: 50px; height: 32px; flex: none; border-radius: 99px; background: var(--paper); border: 1px solid var(--paper-line2); transition: background-color .18s, border-color .18s; }
+.switch::after { content: ""; position: absolute; inset: -7px -2px; }
+.switch i { position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--paper-muted); transition: transform .2s var(--ease), background-color .18s; }
+.switch.on { background: var(--accent); border-color: var(--accent); }
+.switch.on i { transform: translateX(18px); background: var(--accent-ink); }
+
+.seg-full { display: flex; width: 100%; margin-top: 10px; padding: 3px; gap: 2px; background: var(--paper); border: 1px solid var(--paper-line); border-radius: 10px; }
+.seg-btn { flex: 1; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--paper-muted); transition: background-color .15s, color .15s; }
+.seg-btn.on { background: var(--paper-ink); color: var(--paper); font-weight: 600; }
+
+.range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; }
+.range::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) var(--pct, 20%), var(--paper-line2) var(--pct, 20%)); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7.5px; border-radius: 50%; background: var(--accent); border: 3px solid var(--paper-card); box-shadow: 0 0 0 1px var(--accent); }
+.range::-moz-range-track { height: 3px; border-radius: 2px; background: var(--paper-line2); }
+.range::-moz-range-progress { height: 3px; border-radius: 2px; background: var(--accent); }
+.range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 3px solid var(--paper-card); box-shadow: 0 0 0 1px var(--accent); }
+
+/* ==========================================================================
+   书架
+   ========================================================================== */
+.shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px 12px; padding-top: 4px; }
+.bk { min-width: 0; }
+.bk-btn { display: block; width: 100%; text-align: center; transition: transform .14s; }
+.bk-btn:active { transform: translateY(1px) scale(.985); }
+.bk-cover {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  aspect-ratio: 3 / 4; padding: 12px 9px; border-radius: 5px;
+  background: var(--paper-card); border: 1px solid var(--paper-line2);
+  box-shadow: 2px 2px 0 -1px var(--paper-card), 2px 2px 0 0 var(--paper-line2);
+  transition: background-color .2s, border-color .2s;
+}
+.bk-kick { margin-bottom: 7px; font-size: 10px; font-weight: 500; letter-spacing: .08em; color: var(--paper-muted); }
+.bk-name { font-family: var(--serif); font-size: 14.5px; font-weight: 600; line-height: 1.52; color: var(--paper-ink); text-wrap: balance; }
+.bk-track { display: block; height: 2px; margin-top: 11px; border-radius: 1px; background: var(--paper-line); overflow: hidden; }
+.bk-track i { display: block; height: 100%; background: var(--accent); }
+.bk-meta { display: flex; justify-content: space-between; gap: 4px; margin-top: 6px; font-size: 11px; color: var(--paper-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.folder-row { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 8px 8px; border-radius: 8px; text-align: left; transition: background-color .12s; }
+.folder-row:active { background: var(--accent-soft); }
+.folder-row .menu-t { font-family: var(--sans); }
+.folder-row small { display: block; margin-top: 1px; font-size: 11.5px; color: var(--paper-muted); font-weight: 400; }
+.folder-cur { color: var(--accent); }
+.set-sheet-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 10px; border-bottom: 1px solid var(--paper-line); }
+.set-sheet-row:last-child { border-bottom: 0; }
+.set-sheet-row .set-label span { color: var(--paper-ink); }
+.set-sheet-row .set-label small { color: var(--paper-muted); }
+.set-label { min-width: 0; }
+.set-label span { display: block; font-size: 14px; font-weight: 500; line-height: 1.35; }
+.set-label small { display: block; margin-top: 2px; font-size: 11.5px; line-height: 1.45; }
+
+/* ==========================================================================
+   阅读页
+   ========================================================================== */
+.reader { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.r-top { height: 48px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 6px 0 4px; border-bottom: 1px solid var(--paper-line); }
+.r-top-t { flex: 1; min-width: 0; }
+.r-top-t strong { display: block; font-family: var(--serif); font-size: 14px; font-weight: 600; color: var(--paper-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-page {
+  flex: 1; min-height: 0; overflow-y: auto; padding: 14px 26px 10px; cursor: pointer;
+  font-family: var(--serif); font-size: var(--read-fs, 17px); line-height: var(--read-lh, 1.95);
+  color: var(--paper-ink); text-align: justify; scrollbar-width: none;
+}
+.r-page::-webkit-scrollbar { display: none; }
+.r-page p { margin: 0; text-indent: 2em; }
+.r-heading { margin: 2px 0 14px; font-size: 1.24em; font-weight: 700; line-height: 1.4; letter-spacing: 0; text-align: left; color: var(--paper-ink); }
+.r-foot { height: 40px; flex: none; display: flex; align-items: center; justify-content: center; padding-bottom: 14px; font-size: 11.5px; color: var(--paper-muted); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+
+.r-ctrl { flex: none; padding: 11px 20px 20px; border-top: 1px solid var(--paper-line); background: var(--paper); }
+.r-prog { display: flex; justify-content: space-between; font-size: 12px; color: var(--paper-muted); font-variant-numeric: tabular-nums; }
+.r-range { margin-top: 0; }
+.r-acts { display: flex; margin-top: 4px; }
+.r-act { flex: 1; height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--paper-ink); transition: background-color .12s; }
+.r-act:active { background: var(--accent-soft); }
+
+/* 目录 */
+.toc-list { display: flex; flex-direction: column; }
+.toc-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--paper-line); text-align: left; transition: background-color .12s; }
+.toc-row:last-child { border-bottom: 0; }
+.toc-row:active { background: var(--accent-soft); }
+.toc-num { width: 22px; flex: none; font-size: 11.5px; color: var(--paper-muted); font-variant-numeric: tabular-nums; }
+.toc-t { flex: 1; min-width: 0; font-family: var(--serif); font-size: 14.5px; color: var(--paper-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toc-cur { flex: none; font-size: 11px; font-weight: 600; color: var(--accent); }
+.toc-row.on { box-shadow: inset 2px 0 0 var(--accent); }
+.toc-row.on .toc-num, .toc-row.on .toc-t { color: var(--accent); font-weight: 600; }
+.toc-note { margin: 10px 2px 0; font-size: 11.5px; color: var(--paper-muted); }
+
+/* 跳页 */
+.jump-sub { margin: 2px 2px 10px; font-size: 12px; color: var(--paper-muted); font-variant-numeric: tabular-nums; }
+.jump-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.jump-b { height: 48px; border-radius: 8px; border: 1px solid var(--paper-line2); font-size: 15px; font-weight: 500; color: var(--paper-ink); font-variant-numeric: tabular-nums; transition: background-color .12s, transform .12s; }
+.jump-b:active { transform: scale(.96); background: var(--accent-soft); }
+.jump-b.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+
+/* 阅读设置 */
+.rs-block { padding: 10px 2px 4px; border-bottom: 1px solid var(--paper-line); }
+.rs-block:last-child { border-bottom: 0; }
+.rs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.rs-head span { font-size: 14px; font-weight: 500; color: var(--paper-ink); }
+.rs-val { font-size: 12.5px; font-weight: 600; color: var(--paper-ink); font-variant-numeric: tabular-nums; }
+.r-preview { margin: 2px 0 6px; padding: 12px 14px; border: 1px solid var(--paper-line); border-radius: 8px; background: var(--paper); font-family: var(--serif); color: var(--paper-ink); text-align: justify; overflow: hidden; }
+.r-preview strong { display: block; font-size: var(--read-fs, 17px); line-height: var(--read-lh, 1.95); font-weight: 700; }
+.r-preview span { display: block; font-size: var(--read-fs, 17px); line-height: var(--read-lh, 1.95); text-indent: 2em; }
+.paper-opts { display: flex; gap: 10px; margin: 8px 0 10px; }
+.paper-opt { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 10px; border: 1px solid var(--paper-line2); font-size: 12px; color: var(--paper-muted); transition: border-color .15s, color .15s, background-color .15s; }
+.paper-dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-family: var(--serif); font-size: 15px; font-weight: 600; border: 1px solid var(--paper-line2); }
+.paper-opt.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); font-weight: 600; }
+
+/* ==========================================================================
+   动效
+   ========================================================================== */
+@keyframes sheetUp { from { transform: translateY(102%); } to { transform: translateY(0); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.no-anim *, .no-anim *::before, .no-anim *::after { animation: none !important; transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  html:has(body) { scroll-behavior: auto; }
+}
+
+/* ==========================================================================
+   响应式
+   ========================================================================== */
+@media (max-width: 1020px) {
+  .tokens { grid-template-columns: 1fr 1fr; }
+  .tok-col:first-child { grid-column: 1 / -1; }
+  .tok-col:first-child .sw-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+  .tok-col:first-child .sw-list li:nth-last-child(2) { border-bottom: 0; }
+}
+@media (max-width: 900px) {
+  .page { padding: 0 20px; }
+  .masthead h1 { margin-top: 42px; }
+  .screens { gap: 56px 24px; padding-top: 62px; }
+  .block { margin-top: 84px; }
+}
+@media (max-width: 760px) {
+  .tokens { grid-template-columns: 1fr; gap: 32px; }
+  .tok-col:first-child { grid-column: auto; }
+
+  .diff thead { display: none; }
+  .diff, .diff tbody, .diff tr, .diff th, .diff td { display: block; width: auto; }
+  .diff tbody tr { padding: 14px 0 15px; border-bottom: 1px solid var(--bd-line); }
+  .diff tbody th { padding: 0 0 8px; border: 0; white-space: normal; }
+  .diff tbody td { padding: 0 0 6px; border: 0; display: flex; gap: 10px; }
+  .diff tbody td::before { flex: none; width: 36px; padding-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--bd-muted); }
+  .diff tbody td:nth-of-type(1)::before { content: "旧版"; }
+  .diff tbody td:nth-of-type(2)::before { content: "现在"; }
+}
+@media (max-width: 460px) {
+  .page { padding: 0 12px; }
+  .mast-row { padding-top: 20px; }
+  .mast-nav { gap: 16px; }
+  .masthead h1 { margin-top: 34px; }
+  .mast-lede { margin-top: 20px; font-size: 15px; }
+  .screens { gap: 44px 0; padding-top: 46px; }
+  .device-card { width: 100%; max-width: 376px; }
+  .phone-fit { overflow-x: clip; }
+  .tok-col:first-child .sw-list { grid-template-columns: 1fr; }
+  .tok-col:first-child .sw-list li:nth-last-child(2) { border-bottom: 1px solid var(--bd-line); }
+  .foot { margin-top: 72px; }
+}
+
+</style>
+</head>
+<body>
+
+<!-- 图标：统一 24 网格、2px 描边的线性图标 -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></symbol>
+</svg>
+
+<div class="page">
+  <header class="masthead">
+    <div class="mast-row">
+      <span class="mast-name">纸页</span>
+      <nav class="mast-nav" aria-label="页面目录">
+        <a href="#screens">界面</a>
+        <a href="#changes">改版要点</a>
+        <a href="#tokens">设计令牌</a>
+      </nav>
+    </div>
+    <h1>纸页<br>阅读器界面改版</h1>
+    <p class="mast-lede">一个从本地文件夹读取 .txt 的安卓阅读器：按文件夹显示书，分页阅读，带目录、跳页和阅读设置。下面是改版后的 6 个界面，每一台设备都能独立操作：翻页、调字号、换纸色，状态在设备之间互通。</p>
+  </header>
+
+  <main>
+    <section class="screens" id="screens" aria-label="六个界面原型">
+
+      <article class="device-card" data-device="shelf">
+        <div class="phone-fit"><div class="phone"><div class="viewport"></div></div></div>
+        <div class="cap">
+          <h2>书架</h2>
+          <p>顶栏只留标题和更多菜单，选择文件夹、主页设置都收在里面。三本书就是三张纸页：书名用宋体排好，下面一条细线和百分比说明读到哪里。</p>
+        </div>
+      </article>
+
+      <article class="device-card" data-device="reader">
+        <div class="phone-fit"><div class="phone"><div class="viewport"></div></div></div>
+        <div class="cap">
+          <h2>阅读页</h2>
+          <p>默认收起全部控件，只留正文和页码。正文用宋体、首行缩进两字、两端对齐。点一下页面，控制栏出现。</p>
+        </div>
+      </article>
+
+      <article class="device-card" data-device="controls">
+        <div class="phone-fit"><div class="phone"><div class="viewport"></div></div></div>
+        <div class="cap">
+          <h2>控制条</h2>
+          <p>点按后出现：顶部返回，底部一条进度滑杆和「目录 / 跳页 / 设置」三个文字按钮。拖动滑杆翻页，页码和百分比跟着变。</p>
+        </div>
+      </article>
+
+      <article class="device-card" data-device="toc">
+        <div class="phone-fit"><div class="phone"><div class="viewport"></div></div></div>
+        <div class="cap">
+          <h2>目录</h2>
+          <p>每一页一行，取该页第一句作标题，左边是序号，正在读的一页用朱砂标出并写明「在读」。点一行直接翻过去。</p>
+        </div>
+      </article>
+
+      <article class="device-card" data-device="settings">
+        <div class="phone-fit"><div class="phone"><div class="viewport"></div></div></div>
+        <div class="cap">
+          <h2>阅读设置</h2>
+          <p>字号带实时预览，行距三档，纸色三种：米白、护眼、夜间。改动立刻作用到其他设备里的阅读页。</p>
+        </div>
+      </article>
+
+      <article class="device-card" data-device="jump">
+        <div class="phone-fit"><div class="phone"><div class="viewport"></div></div></div>
+        <div class="cap">
+          <h2>跳页</h2>
+          <p>十页的书直接给页码格：当前页填朱砂色，点一个数字就翻过去，目录里也能跳。</p>
+        </div>
+      </article>
+
+    </section>
+
+    <p class="demo-note">正文是演示文本：第一篇的第一页取自截图原文，其余为续写的示例段落。选择文件夹和主页设置里的操作不读写真实文件系统。</p>
+
+    <section class="block" id="changes" aria-labelledby="changes-h">
+      <h2 id="changes-h">改版要点</h2>
+      <p class="block-lede">对照旧版截图逐项改动，每一条对应一个具体问题。</p>
+      <table class="diff">
+        <thead>
+          <tr><th scope="col">位置</th><th scope="col">旧版</th><th scope="col">现在</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">书架入口</th>
+            <td>两条通栏灰色按钮「选择文件夹」「主页设置」占住顶部，比书还显眼。</td>
+            <td>收进右上角 ⋮ 菜单；书架只放标题、本数、所在文件夹和三张纸页。</td>
+          </tr>
+          <tr>
+            <th scope="row">书页卡片</th>
+            <td>白色方块里书名居中硬折行，「进度 0%」一行小字飘在下面，看不出读了多少。</td>
+            <td>纸页式封面：宋体书名均衡换行，下方一条细进度线和「已读 10%」，没读过的写「未读」。</td>
+          </tr>
+          <tr>
+            <th scope="row">页码</th>
+            <td>正文底部有「1 / 10」，底部控件区又写一遍「第 1 / 10 页 10%」。</td>
+            <td>沉浸阅读只留底部页码；点按后页码只在控制栏里出现一次，其余空间还给正文。</td>
+          </tr>
+          <tr>
+            <th scope="row">底部控件</th>
+            <td>进度文字、滑杆、三个灰色方块按钮（目录 / 跳页 / 设置）挤在底部。</td>
+            <td>同一块纸面上：进度文字、细滑杆、三个透明文字按钮，上方一条细线分隔，没有灰块。</td>
+          </tr>
+          <tr>
+            <th scope="row">目录与跳页</th>
+            <td>目录、跳页各自弹窗，外观像默认控件，和书页风格脱节。</td>
+            <td>都用纸面弹层：目录按页列出首句、序号和在读标记；跳页用 1 到 10 的页码格。</td>
+          </tr>
+          <tr>
+            <th scope="row">阅读设置</th>
+            <td>截图里只有「设置」入口，看不到内容。</td>
+            <td>字号 15 到 24 带实时预览，行距三档，纸色三种；所有阅读页立刻跟着变。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="block" id="tokens" aria-labelledby="tokens-h">
+      <h2 id="tokens-h">设计令牌</h2>
+      <p class="block-lede">纸色打底，墨色写字，只用一种强调色。朱砂红只出现在三处：读到哪了、当前选中、正在读的那一项。</p>
+      <div class="tokens">
+        <div class="tok-col">
+          <h3>颜色</h3>
+          <ul class="sw-list">
+            <li><i style="--c:#F4EEE0"></i><span>纸色 · 米白</span><code>#F4EEE0</code></li>
+            <li><i style="--c:#E3EAD8"></i><span>纸色 · 护眼</span><code>#E3EAD8</code></li>
+            <li><i style="--c:#1B1A17"></i><span>纸色 · 夜间</span><code>#1B1A17</code></li>
+            <li><i style="--c:#FBF7EC"></i><span>封面与弹层纸</span><code>#FBF7EC</code></li>
+            <li><i style="--c:#2B261F"></i><span>墨色 · 正文</span><code>#2B261F</code></li>
+            <li><i style="--c:#6E6455"></i><span>次要文字</span><code>#6E6455</code></li>
+            <li><i style="--c:#B23A2A"></i><span>朱砂 · 唯一强调色</span><code>#B23A2A</code></li>
+            <li><i style="--c:#E8E1D1"></i><span>展板纸</span><code>#E8E1D1</code></li>
+          </ul>
+        </div>
+        <div class="tok-col">
+          <h3>字体</h3>
+          <dl class="type-list">
+            <div><dt>正文与书名</dt><dd>Noto Serif SC（宋体），17 sp，行距 1.95，可调 15–24</dd></div>
+            <div><dt>界面文字</dt><dd>IBM Plex Sans + Noto Sans SC，11 到 24</dd></div>
+            <div><dt>数字</dt><dd>页码、百分比、序号用等宽数字（tabular-nums）</dd></div>
+            <div><dt>排版</dt><dd><div class="serif-demo"><strong>人应该怎样度过一生</strong><em>如果让我给出一个尽可能诚实的答案，我会说：人应该尽可能自由、深入、丰富地体验这个世界。</em></div></dd></div>
+          </dl>
+        </div>
+        <div class="tok-col">
+          <h3>形状与节奏</h3>
+          <dl class="spec-list">
+            <div><dt>圆角</dt><dd>封面 5，控件 8–10，弹层 16</dd></div>
+            <div><dt>间距</dt><dd>4 / 8 / 12 / 16 / 24，正文页边距 26</dd></div>
+            <div><dt>触摸目标</dt><dd>图标按钮 44，控制按钮 48，目录行 46，页码格 48</dd></div>
+            <div><dt>动效</dt><dd>150–240 ms，弹层上滑，按压变浅或缩到 0.97，支持减弱动效</dd></div>
+            <div><dt>对比度</dt><dd>正文 13:1，次要文字 4.7:1，朱砂对纸面 4.8:1</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>纸页 · 本地 TXT 阅读器</span>
+    <span>界面改版 · 2026</span>
+  </footer>
+</div>
+
+<script>
+'use strict';
+
+/* ==========================================================================
+   DATA
+   ========================================================================== */
+const PAGES = [
+  { paras: [
+    '我其实认真想过这个问题，尤其是站在我的视角。如果 AI 最终能够比绝大多数人更聪明、更高效、更博学，能够写诗、作曲、做科研、设计游戏，甚至比你的朋友更懂得如何安慰你，那么人类过去几千年用来衡量自身价值的很多尺度，都可能需要重新审视。我认为，这或许是人类有机会重新思考活着究竟是为了什么的一个非常重要的历史时期。',
+    '如果让我给出一个尽可能诚实的答案，我会说：人应该尽可能自由、深入、丰富地体验这个世界，与一些人建立深刻的连接，并且按照自己的意志创造一些原本不存在的东西。至于这些东西有没有用，是否伟大，能否被历史记住，其实没有那么重要。',
+  ] },
+  { paras: [
+    '人类可能需要经历一次巨大的价值观重构。过去的社会给人提供了一套相对明确的人生叙事：好好学习，掌握知识，获得能力，找到工作，创造价值，积累财富，获得社会认可，最后安稳地老去。这条路径未必适合每一个人，但它至少回答了「下一步该做什么」。',
+    '当机器可以完成其中大部分环节，这套叙事就会松动。松动会带来焦虑，也会带来一点罕见的自由：一些过去必须做的事，现在可以不做；一些过去没有时间做的事，现在可以认真去做。',
+  ] },
+  { paras: [
+    '首先要承认，焦虑是真实的。一个人从小到大被教导的竞争规则突然改变，很难靠一句「想开点」化解。与其假装不在意，不如把问题拆开来看：哪些能力确实贬值了，哪些经验仍然属于你，哪些事情只能由活人来完成。',
+    '我想，属于活人的第一件事，是「在场」。同一场雨，落在不同的人身上有不同的意义；机器可以描述雨，却不在雨里。',
+  ] },
+  { paras: [
+    '第二件事是关系。我们怀念一个人，往往不是怀念他做成了什么，而是怀念他说话的语气、他记得你不吃香菜、他在你沉默时不急着给建议。这些细小的、低效的、无法被总结的部分，恰恰构成了一段关系的重量。',
+    '把这些时间省下来交给屏幕，看起来很划算。但人是在这些「不划算」的时刻里，一点点变成自己的。',
+  ] },
+  { paras: [
+    '第三件事是动手。写一首并不出色的诗，种一盆可能养不活的植物，把一把旧椅子修好，给孩子讲一个自己编的故事。做出来的东西也许粗糙，但它带着你的手温。',
+    '创造不一定是为了留下作品，也可以只是为了让某一天和别的日子不一样。',
+  ] },
+  { paras: [
+    '当然，也可以继续追求成就。想做出好东西、想被认可、想赢，这些愿望并不可耻。只是当机器在这些赛道上比我们跑得更快时，值得多问自己一句：我是真的想要这个结果，还是只是害怕落后？',
+    '分清这两者，比得到一个答案更重要。',
+  ] },
+  { paras: [
+    '还有人会问：如果努力终将被取代，那努力还有什么意义？我的回答是，意义本来就不是由「不可取代」来担保的。你跑过的步、读过的书、爱过的人，不会因为世界上出现了更快的跑者而失去价值。',
+    '一朵花开过，不会因为有人画出了更像的花而白开。',
+  ] },
+  { paras: [
+    '我猜，未来的社会会慢慢学会区分两件事：一件事是「生产」，追求效率、规模和正确；另一件事是「生活」，允许缓慢、笨拙和偏爱。',
+    '过去的痛苦，很大程度上来自把这两件事混在了一起——用生产的标准要求生活，又用生活的幻想逃避生产。',
+  ] },
+  { paras: [
+    '所以，到底应该怎样度过一生？如果一定要给一个朴素的建议：多和真实的人见面，多去真实的地方走走，学一门能养活自己的手艺，也留一件毫无用处但真心喜欢的爱好。',
+    '把身体照顾好，把话说清楚，把答应的事做到。遇到值得的人，就把时间给他。',
+  ] },
+  { paras: [
+    '最后，我想把问题还给提问的人。没有人能替你决定这一生要用来做什么，AI 不能，这本书也不能。你此刻愿意把时间花在哪里，你的一生就正在被用来做什么。',
+    '答案不在远方，就在你今天怎样度过。',
+  ] },
+];
+
+const store = {
+  books: [
+    { id: 'b1', kicker: 'GPT 回答', title: '人应该怎样度过一生', header: '人应该怎样度过一生', pages: 10, page: 1, opened: false, ts: 3 },
+    { id: 'b2', kicker: '', title: 'GPT 给全国大学生的一封信', header: 'GPT 给全国大学生的一封信', pages: 10, page: 1, opened: false, ts: 2 },
+    { id: 'b3', kicker: '', title: '如何打造我们的人生 OS', header: '如何打造我们的人生 OS', pages: 10, page: 1, opened: false, ts: 1 },
+  ],
+  reader: { fontSize: 17, leading: 'normal', paper: 'cream' },
+  shelf: { showProgress: true, showPages: false },
+  folder: 'Download/纸页',
+  clock: 10,
+};
+
+/* ==========================================================================
+   UTILITIES
+   ========================================================================== */
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+const escAttr = esc;
+function clamp(v, a, b) { return Math.min(Math.max(v, a), b); }
+
+function ic(name, size, cls) {
+  size = size || 20;
+  return `<svg class="ic${cls ? ' ' + cls : ''}" style="width:${size}px;height:${size}px" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
+function getBook(id) {
+  return store.books.find(b => b.id === id) || store.books[0];
+}
+function bookPct(b) {
+  return b.opened ? Math.round(clamp(b.page, 1, b.pages) / b.pages * 100) : 0;
+}
+function pageInner(b, n) {
+  const pg = PAGES[n - 1];
+  const head = n === 1 ? `<h1 class="r-heading">${esc(b.header)}</h1>` : '';
+  return head + pg.paras.map(t => `<p>${esc(t)}</p>`).join('');
+}
+
+/* ==========================================================================
+   SHARED CHROME
+   ========================================================================== */
+function statusbar() {
+  return `<div class="statusbar" aria-hidden="true">
+    <span class="sb-time">4:25</span>
+    <span class="punch"></span>
+    <span class="sb-right">
+      <svg class="sb-ic" viewBox="0 0 16 11" style="width:15px"><rect x="0" y="7.4" width="2.4" height="3.6" rx=".8"/><rect x="4.2" y="5.2" width="2.4" height="5.8" rx=".8"/><rect x="8.4" y="2.8" width="2.4" height="8.2" rx=".8"/><rect x="12.6" y=".4" width="2.4" height="10.6" rx=".8"/></svg>
+      <svg class="sb-ic" viewBox="0 0 16 12" style="width:15px" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.6 4.3a9 9 0 0 1 12.8 0"/><path d="M4.2 7.1a5.2 5.2 0 0 1 7.6 0"/><circle cx="8" cy="10" r="1.25" fill="currentColor" stroke="none"/></svg>
+      <span class="sb-batt">86<svg viewBox="0 0 24 12" fill="none"><rect x=".8" y=".8" width="20" height="10.4" rx="3" stroke="currentColor" stroke-width="1.4" opacity=".55"/><rect x="2.8" y="2.8" width="16" height="6.4" rx="1.4" fill="currentColor"/><path d="M22.4 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".55"/></svg></span>
+    </span>
+  </div>`;
+}
+
+function sheetWrap(inner, opt) {
+  opt = opt || {};
+  const style = opt.height ? ` style="height:${opt.height}px"` : '';
+  return `<div class="backdrop" data-a="close-sheet" aria-hidden="true"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-label="${escAttr(opt.label || '面板')}"${style}>
+    <div class="grip" aria-hidden="true"></div>${inner}
+  </section>`;
+}
+
+/* ==========================================================================
+   SHELF
+   ========================================================================== */
+function shelfHTML(p) {
+  const list = store.books.slice().sort((a, b) => b.ts - a.ts);
+  return `<header class="appbar">
+    <div class="shelf-title"><h1>纸页 · 书架</h1><p>${store.books.length} 本 · ${esc(store.folder)}</p></div>
+    <button class="icon-btn" data-a="shelf-menu" aria-label="更多">${ic('dots', 20)}</button>
+  </header>
+  <div class="scroll shelf-scroll">
+    <div class="shelf" role="list">${list.map(bookHTML).join('')}</div>
+  </div>`;
+}
+
+function bookHTML(b) {
+  const pct = bookPct(b);
+  const kick = b.kicker ? `<span class="bk-kick">${esc(b.kicker)}</span>` : '';
+  let meta = '';
+  if (store.shelf.showProgress || store.shelf.showPages) {
+    meta = `${store.shelf.showProgress ? `<span class="bk-track" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ''}
+    <span class="bk-meta"><span>${store.shelf.showProgress ? (pct === 0 ? '未读' : '已读 ' + pct + '%') : ''}</span>${store.shelf.showPages ? `<span>${b.pages} 页</span>` : ''}</span>`;
+  }
+  return `<div class="bk" role="listitem">
+    <button class="bk-btn" data-a="open-book" data-id="${b.id}" aria-label="打开《${escAttr(b.title)}》">
+      <span class="bk-cover">${kick}<span class="bk-name">${esc(b.title)}</span></span>
+    </button>
+    ${meta}
+  </div>`;
+}
+
+function shelfSheet(p) {
+  const r = p.route;
+  if (r.sheet === 'menu') return sheetWrap(menuSheet(), { label: '更多' });
+  if (r.sheet === 'folder') return sheetWrap(folderSheet(), { label: '选择文件夹' });
+  if (r.sheet === 'hset') return sheetWrap(hsetSheet(), { label: '主页设置' });
+  return '';
+}
+
+function menuSheet() {
+  return `<div class="sheet-head"><h2>更多</h2><button class="icon-btn sm" data-a="close-sheet" aria-label="关闭">${ic('x', 18)}</button></div>
+  <div class="sheet-body tight">
+    <button class="menu-row" data-a="open-folder"><span class="menu-ic">${ic('folder', 18)}</span><span class="menu-t">选择文件夹</span><span class="menu-hint">${esc(store.folder)}</span>${ic('chev-right', 16, 'menu-chev')}</button>
+    <button class="menu-row" data-a="open-hset"><span class="menu-ic">${ic('sliders', 18)}</span><span class="menu-t">主页设置</span>${ic('chev-right', 16, 'menu-chev')}</button>
+    <button class="menu-row" data-a="about"><span class="menu-ic">${ic('info', 18)}</span><span class="menu-t">关于纸页</span><span class="menu-hint">v1.0</span></button>
+  </div>`;
+}
+
+function folderSheet() {
+  return `<div class="sheet-head"><h2>选择文件夹</h2><button class="icon-btn sm" data-a="close-sheet" aria-label="关闭">${ic('x', 18)}</button></div>
+  <div class="sheet-body tight">
+    <button class="folder-row" data-a="pick-folder">
+      <span class="menu-ic">${ic('folder', 18)}</span>
+      <span class="menu-t">Download/纸页<small>3 本 · 当前文件夹</small></span>
+      <span class="folder-cur">${ic('check', 18)}</span>
+    </button>
+    <button class="folder-row" data-a="other-folder">
+      <span class="menu-ic">${ic('folder', 18)}</span>
+      <span class="menu-t">选择其他文件夹…<small>只读取其中的 .txt 文件</small></span>
+      ${ic('chev-right', 16, 'menu-chev')}
+    </button>
+  </div>`;
+}
+
+function hsetSheet() {
+  const sh = store.shelf;
+  return `<div class="sheet-head"><h2>主页设置</h2><button class="icon-btn sm" data-a="close-sheet" aria-label="关闭">${ic('x', 18)}</button></div>
+  <div class="sheet-body tight">
+    <div class="set-sheet-row">
+      <div class="set-label"><span>显示阅读进度</span><small>封面下方显示细进度线和百分比</small></div>
+      <button class="switch${sh.showProgress ? ' on' : ''}" role="switch" aria-checked="${sh.showProgress}" aria-label="显示阅读进度" data-a="toggle-progress"><i></i></button>
+    </div>
+    <div class="set-sheet-row">
+      <div class="set-label"><span>显示总页数</span><small>在进度右侧标出这本书有几页</small></div>
+      <button class="switch${sh.showPages ? ' on' : ''}" role="switch" aria-checked="${sh.showPages}" aria-label="显示总页数" data-a="toggle-pages"><i></i></button>
+    </div>
+  </div>`;
+}
+
+/* ==========================================================================
+   READER
+   ========================================================================== */
+function readerHTML(p) {
+  const r = p.route;
+  const b = getBook(r.bookId);
+  const total = b.pages;
+  const n = clamp(b.page, 1, total);
+  const pct = Math.round(n / total * 100);
+  const chrome = !!r.chrome;
+  const top = chrome ? `<header class="r-top">
+      <button class="icon-btn" data-a="to-shelf" aria-label="返回书架">${ic('chev-left', 22)}</button>
+      <div class="r-top-t"><strong>${esc(b.header)}</strong></div>
+      <span style="width:44px" aria-hidden="true"></span>
+    </header>` : '';
+  const foot = chrome ? '' : `<footer class="r-foot" aria-hidden="true"><span>${n} / ${total}</span></footer>`;
+  const ctrl = chrome ? `<div class="r-ctrl">
+      <div class="r-prog"><span>第 ${n} / ${total} 页</span><span>${pct}%</span></div>
+      <input class="range r-range" type="range" min="1" max="${total}" step="1" value="${n}" aria-label="翻页进度" data-a-input="r-page" style="--pct:${((n - 1) / (total - 1) * 100).toFixed(1)}%">
+      <div class="r-acts">
+        <button class="r-act" data-a="open-toc">${ic('list', 19)}<span>目录</span></button>
+        <button class="r-act" data-a="open-jump">${ic('hash', 19)}<span>跳页</span></button>
+        <button class="r-act" data-a="open-rset">${ic('type', 19)}<span>设置</span></button>
+      </div>
+    </div>` : '';
+  return `<div class="reader">
+    ${top}
+    <div class="r-page" role="button" tabindex="0" data-a="toggle-chrome" aria-label="${chrome ? '隐藏控制栏' : '显示控制栏'}">${pageInner(b, n)}</div>
+    ${foot}
+    ${ctrl}
+  </div>`;
+}
+
+function readerSheet(p) {
+  const r = p.route;
+  if (!r.sheet) return '';
+  const b = getBook(r.bookId);
+  if (r.sheet === 'toc') return sheetWrap(tocSheet(b), { label: '目录' });
+  if (r.sheet === 'jump') return sheetWrap(jumpSheet(b), { label: '跳页' });
+  if (r.sheet === 'rset') return sheetWrap(rsetSheet(), { label: '阅读设置' });
+  return '';
+}
+
+function tocSheet(b) {
+  const rows = PAGES.map((pg, i) => {
+    const n = i + 1;
+    const snip = n === 1 ? b.header : pg.paras[0].slice(0, 13) + '…';
+    const on = n === b.page;
+    return `<button class="toc-row${on ? ' on' : ''}" data-a="toc-go" data-page="${n}"${on ? ' aria-current="true"' : ''}>
+      <span class="toc-num">${String(n).padStart(2, '0')}</span>
+      <span class="toc-t">${esc(snip)}</span>
+      ${on ? '<span class="toc-cur">在读</span>' : ''}
+    </button>`;
+  }).join('');
+  return `<div class="sheet-head"><h2>目录</h2><button class="icon-btn sm" data-a="close-sheet" aria-label="关闭">${ic('x', 18)}</button></div>
+  <div class="sheet-body tight"><div class="toc-list">${rows}</div></div>`;
+}
+
+function jumpSheet(b) {
+  const btns = PAGES.map((_, i) => {
+    const n = i + 1;
+    const on = n === b.page;
+    return `<button class="jump-b${on ? ' on' : ''}" data-a="jump-go" data-page="${n}"${on ? ' aria-current="true"' : ''}>${n}</button>`;
+  }).join('');
+  return `<div class="sheet-head"><h2>跳页</h2><button class="icon-btn sm" data-a="close-sheet" aria-label="关闭">${ic('x', 18)}</button></div>
+  <div class="sheet-body">
+    <p class="jump-sub">共 ${b.pages} 页，当前第 ${b.page} 页</p>
+    <div class="jump-grid">${btns}</div>
+  </div>`;
+}
+
+function rsetSheet() {
+  const rd = store.reader;
+  const pct = ((rd.fontSize - 15) / 9 * 100).toFixed(1);
+  const leads = [['tight', '紧凑'], ['normal', '标准'], ['loose', '宽松']];
+  const papers = [['cream', '米白', '#F4EEE0', '#2B261F'], ['green', '护眼', '#E3EAD8', '#253024'], ['dark', '夜间', '#1B1A17', '#DDD6C9']];
+  return `<div class="sheet-head"><h2>阅读设置</h2><button class="icon-btn sm" data-a="close-sheet" aria-label="关闭">${ic('x', 18)}</button></div>
+  <div class="sheet-body">
+    <div class="rs-block">
+      <div class="rs-head"><span>字号</span><span class="rs-val" data-bind="rFont">${rd.fontSize} sp</span></div>
+      <input class="range" type="range" min="15" max="24" step="1" value="${rd.fontSize}" aria-label="字号" data-a-input="r-font" style="--pct:${pct}%">
+      <div class="r-preview" aria-hidden="true"><strong>人应该怎样度过一生</strong><span>把时间花在值得的人和事上。</span></div>
+    </div>
+    <div class="rs-block">
+      <div class="rs-head"><span>行距</span></div>
+      <div class="seg-full" role="radiogroup" aria-label="行距">
+        ${leads.map(([k, t]) => `<button class="seg-btn${rd.leading === k ? ' on' : ''}" role="radio" aria-checked="${rd.leading === k}" data-a="r-lead" data-val="${k}">${t}</button>`).join('')}
+      </div>
+      <div style="height:12px"></div>
+    </div>
+    <div class="rs-block">
+      <div class="rs-head"><span>纸色</span></div>
+      <div class="paper-opts" role="radiogroup" aria-label="纸色">
+        ${papers.map(([k, t, bgc, inkc]) => `<button class="paper-opt${rd.paper === k ? ' on' : ''}" role="radio" aria-checked="${rd.paper === k}" data-a="r-paper" data-val="${k}">
+          <span class="paper-dot" style="background:${bgc};color:${inkc}">文</span><span>${t}</span>
+        </button>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ==========================================================================
+   SCREEN ROUTER + RENDER
+   ========================================================================== */
+function screenHTML(p) {
+  const r = p.route;
+  let body = '', sheet = '';
+  if (r.name === 'shelf') { body = shelfHTML(p); sheet = shelfSheet(p); }
+  else { body = readerHTML(p); sheet = readerSheet(p); }
+  const screenTag = sheet ? '<div class="screen" inert aria-hidden="true">' : '<div class="screen">';
+  return statusbar() + screenTag + body + '</div>' + sheet + '<div class="gesture" aria-hidden="true"></div>';
+}
+
+const phones = [];
+
+function render(p, silent) {
+  const oldScroll = p.vp.querySelector('.scroll');
+  const st = oldScroll ? oldScroll.scrollTop : null;
+  const oldPage = p.vp.querySelector('.r-page');
+  const pgTop = oldPage ? oldPage.scrollTop : null;
+  const sheetKey = p.route.sheet || null;
+  const anim = silent || (p.lastSheet && p.lastSheet === sheetKey);
+  p.vp.className = 'viewport' + (anim ? ' no-anim' : '');
+  p.vp.innerHTML = screenHTML(p);
+  p.lastSheet = sheetKey;
+  if (st !== null) { const s = p.vp.querySelector('.scroll'); if (s) s.scrollTop = st; }
+  if (pgTop !== null && !p.resetPage) { const pg = p.vp.querySelector('.r-page'); if (pg) pg.scrollTop = pgTop; }
+  p.resetPage = false;
+}
+
+function renderAll(silent) {
+  phones.forEach(p => render(p, silent));
+}
+
+function showToast(p, msg) {
+  if (!p || !p.vp) return;
+  p.vp.querySelectorAll('.toast').forEach(t => t.remove());
+  const d = document.createElement('div');
+  d.className = 'toast';
+  d.setAttribute('role', 'status');
+  d.textContent = msg;
+  p.vp.appendChild(d);
+  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 240); }, 2100);
+}
+
+function applyReader() {
+  const rd = store.reader, root = document.documentElement;
+  root.dataset.paper = rd.paper;
+  root.style.setProperty('--read-fs', rd.fontSize + 'px');
+  root.style.setProperty('--read-lh', rd.leading === 'tight' ? '1.72' : rd.leading === 'loose' ? '2.25' : '1.95');
+  document.querySelectorAll('[data-bind="rFont"]').forEach(e => { e.textContent = rd.fontSize + ' sp'; });
+  const pct = ((rd.fontSize - 15) / 9 * 100).toFixed(1) + '%';
+  document.querySelectorAll('.range[data-a-input="r-font"]').forEach(e => {
+    if (+e.value !== rd.fontSize) e.value = rd.fontSize;
+    e.style.setProperty('--pct', pct);
+  });
+}
+
+function syncReaderDom(p) {
+  const b = getBook(p.route.bookId), total = b.pages, n = clamp(b.page, 1, total);
+  const pageEl = p.vp.querySelector('.r-page');
+  if (pageEl) pageEl.innerHTML = pageInner(b, n);
+  const prog = p.vp.querySelectorAll('.r-prog span');
+  if (prog.length === 2) { prog[0].textContent = `第 ${n} / ${total} 页`; prog[1].textContent = Math.round(n / total * 100) + '%'; }
+  const rg = p.vp.querySelector('.range[data-a-input="r-page"]');
+  if (rg) { if (+rg.value !== n) rg.value = n; rg.style.setProperty('--pct', ((n - 1) / (total - 1) * 100).toFixed(1) + '%'); }
+  const foot = p.vp.querySelector('.r-foot span');
+  if (foot) foot.textContent = `${n} / ${total}`;
+}
+
+/* ==========================================================================
+   ACTIONS
+   ========================================================================== */
+function handleAction(p, act, el) {
+  const r = p.route;
+  switch (act) {
+    case 'close-sheet': r.sheet = null; render(p); break;
+
+    /* ---------- shelf ---------- */
+    case 'shelf-menu': r.sheet = 'menu'; render(p); break;
+    case 'open-folder': r.sheet = 'folder'; render(p); break;
+    case 'open-hset': r.sheet = 'hset'; render(p); break;
+    case 'about': r.sheet = null; render(p); showToast(p, '纸页 · 本地 TXT 阅读器'); break;
+    case 'pick-folder': r.sheet = null; render(p); showToast(p, '已选择文件夹：' + store.folder); break;
+    case 'other-folder': showToast(p, '原型演示：未接入系统文件选择器'); break;
+    case 'toggle-progress': store.shelf.showProgress = !store.shelf.showProgress; renderAll(true); break;
+    case 'toggle-pages': store.shelf.showPages = !store.shelf.showPages; renderAll(true); break;
+    case 'open-book': {
+      const b = getBook(el.dataset.id);
+      b.opened = true;
+      b.ts = ++store.clock;
+      r.name = 'reader';
+      r.bookId = b.id;
+      r.chrome = false;
+      r.sheet = null;
+      renderAll(true);
+      break;
+    }
+
+    /* ---------- reader ---------- */
+    case 'toggle-chrome': r.chrome = !r.chrome; p.resetPage = false; render(p); break;
+    case 'to-shelf': r.name = 'shelf'; r.sheet = null; r.chrome = false; renderAll(true); break;
+    case 'open-toc': r.sheet = 'toc'; render(p); break;
+    case 'open-jump': r.sheet = 'jump'; render(p); break;
+    case 'open-rset': r.sheet = 'rset'; render(p); break;
+    case 'toc-go':
+    case 'jump-go': {
+      const b = getBook(r.bookId);
+      b.page = clamp(+el.dataset.page || 1, 1, b.pages);
+      b.opened = true;
+      r.sheet = null;
+      renderAll(true);
+      break;
+    }
+    case 'r-lead': store.reader.leading = el.dataset.val; applyReader(); render(p); break;
+    case 'r-paper': store.reader.paper = el.dataset.val; applyReader(); render(p); break;
+    default: break;
+  }
+}
+
+function handleInput(p, name, el) {
+  if (name === 'r-page') {
+    const b = getBook(p.route.bookId);
+    b.page = clamp(+el.value, 1, b.pages);
+    b.opened = true;
+    syncReaderDom(p);
+    phones.forEach(ph => {
+      if (ph !== p && (ph.route.name === 'reader' || ph.route.name === 'shelf')) render(ph, true);
+    });
+  } else if (name === 'r-font') {
+    store.reader.fontSize = +el.value;
+    applyReader();
+  }
+}
+
+/* ==========================================================================
+   BINDING + BOOT
+   ========================================================================== */
+function bindPhone(p) {
+  p.vp.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]');
+    if (!a || !p.vp.contains(a)) return;
+    handleAction(p, a.dataset.a, a);
+  });
+  p.vp.addEventListener('input', e => {
+    const a = e.target.closest('[data-a-input]');
+    if (a) handleInput(p, a.dataset.aInput, a);
+  });
+  p.vp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      const rb = e.target.closest ? e.target.closest('[data-a][role="button"], button[data-a]') : null;
+      if (rb && rb.tagName !== 'BUTTON') {
+        e.preventDefault();
+        handleAction(p, rb.dataset.a, rb);
+      }
+    }
+  });
+}
+
+const DEVICE_INIT = {
+  shelf: function () {},
+  reader: function (p) { p.route.name = 'reader'; p.route.bookId = 'b1'; p.route.chrome = false; },
+  controls: function (p) { p.route.name = 'reader'; p.route.bookId = 'b1'; p.route.chrome = true; },
+  toc: function (p) { p.route.name = 'reader'; p.route.bookId = 'b1'; p.route.chrome = true; p.route.sheet = 'toc'; },
+  settings: function (p) { p.route.name = 'reader'; p.route.bookId = 'b1'; p.route.chrome = true; p.route.sheet = 'rset'; },
+  jump: function (p) { p.route.name = 'reader'; p.route.bookId = 'b1'; p.route.chrome = true; p.route.sheet = 'jump'; },
+};
+
+function fitPhones() {
+  document.querySelectorAll('.device-card').forEach(card => {
+    const fit = card.querySelector('.phone-fit');
+    const phone = fit.querySelector('.phone');
+    const avail = fit.clientWidth || card.clientWidth;
+    const s = Math.min(1, (avail - 2) / 370);
+    phone.style.transform = s < 1 ? 'scale(' + s + ')' : 'none';
+    fit.style.height = (810 * s) + 'px';
+  });
+}
+
+function mountAll() {
+  document.querySelectorAll('.device-card').forEach(card => {
+    const key = card.dataset.device;
+    const vp = card.querySelector('.viewport');
+    const p = {
+      key: key, vp: vp,
+      route: { name: 'shelf', bookId: 'b1', chrome: false, sheet: null },
+      lastSheet: null, resetPage: false,
+    };
+    (DEVICE_INIT[key] || DEVICE_INIT.shelf)(p);
+    bindPhone(p);
+    render(p);
+    phones.push(p);
+  });
+  applyReader();
+  fitPhones();
+}
+
+mountAll();
+window.addEventListener('resize', fitPhones);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPhones);
+
+</script>
+</body>
+</html>

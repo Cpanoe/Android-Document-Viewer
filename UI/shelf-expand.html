@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸页 · 书架展开动画</title>
+<meta name="description" content="纸页阅读器书架卡片的展开 / 收起动画设计：原地展开，可同时展开多个">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<style>
+:root {
+  --sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", "Noto Sans SC", serif;
+
+  /* 展板（纸样） */
+  --bd-bg: #E8E1D1;
+  --bd-paper: #FBF7EC;
+  --bd-ink: #241F19;
+  --bd-ink2: #463E33;
+  --bd-muted: #6B6152;
+  --bd-line: rgba(36, 31, 25, .15);
+  --bd-line2: rgba(36, 31, 25, .34);
+  --bd-accent: #B23A2A;
+
+  /* 手机屏幕：米白纸 */
+  --paper: #F4EEE0;
+  --paper-card: #FBF7EC;
+  --paper-tray: #F8F3E7;
+  --paper-ink: #2B261F;
+  --paper-muted: #6E6455;
+  --paper-line: rgba(43, 38, 31, .14);
+  --paper-line2: rgba(43, 38, 31, .28);
+  --accent: #B23A2A;
+  --accent-ink: #FFF9F0;
+  --accent-soft: rgba(178, 58, 42, .08);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html:has(body) { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bd-bg); color: var(--bd-ink);
+  font-family: var(--sans); line-height: 1.5; overflow-x: hidden;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: .07; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+svg { flex: none; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ic { display: inline-block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; overflow: visible; }
+
+/* ============ 展示页 ============ */
+.page { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+.mast-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 26px 0 18px; border-bottom: 1px solid var(--bd-line2); }
+.mast-name { font-family: var(--serif); font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.mast-nav { display: flex; gap: 24px; }
+.mast-nav a { color: var(--bd-muted); text-decoration: none; font-size: 13px; transition: color .15s; }
+.mast-nav a:hover { color: var(--bd-ink); }
+.masthead h1 { margin-top: 54px; font-family: var(--serif); font-size: clamp(40px, 6.4vw, 82px); line-height: 1.14; font-weight: 700; letter-spacing: -.03em; color: var(--bd-ink); }
+.mast-lede { margin-top: 24px; max-width: 640px; font-size: 16px; line-height: 1.85; color: var(--bd-muted); }
+
+.block { margin-top: 92px; scroll-margin-top: 24px; }
+.block h2 { font-family: var(--serif); font-size: clamp(24px, 3vw, 34px); font-weight: 700; letter-spacing: -.02em; color: var(--bd-ink); }
+.block-lede { margin-top: 10px; max-width: 680px; font-size: 14.5px; line-height: 1.8; color: var(--bd-muted); }
+
+/* 演示：手机 + 面板 */
+.use { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; margin-top: 30px; }
+.phone-col { flex: none; }
+.panel { flex: 1; min-width: 280px; max-width: 430px; }
+.ctl-group { margin-bottom: 20px; }
+.ctl-label { margin-bottom: 8px; font-size: 12px; color: var(--bd-muted); }
+.seg-ctl { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--bd-line2); border-radius: 10px; background: var(--bd-paper); }
+.seg-ctl button { height: 34px; padding: 0 13px; border-radius: 7px; font-size: 12.5px; font-weight: 500; color: var(--bd-muted); transition: background-color .15s, color .15s; }
+.seg-ctl button.on { background: var(--bd-ink); color: #F4EEE0; font-weight: 600; }
+.btn-preview { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-preview button { height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--bd-line2); font-size: 13px; font-weight: 500; color: var(--bd-ink); background: transparent; transition: background-color .15s, transform .12s; }
+.btn-preview button:active { transform: scale(.97); background: rgba(36, 31, 25, .06); }
+.status-line { margin-top: 2px; padding: 12px 0; border-top: 1px solid var(--bd-line); border-bottom: 1px solid var(--bd-line); font-size: 13px; color: var(--bd-ink2); }
+.status-line b { font-weight: 600; color: var(--bd-ink); }
+.use-notes { margin: 16px 0 0; padding: 0; list-style: none; }
+.use-notes li { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--bd-line); font-size: 13.5px; line-height: 1.75; color: var(--bd-muted); }
+.use-notes b { flex: none; width: 52px; font-family: var(--serif); font-weight: 700; color: var(--bd-ink); }
+
+/* 时间线 */
+.gantt { margin-top: 26px; padding: 22px 22px 16px; border-radius: 10px; border: 1px solid var(--bd-line2); background: var(--bd-paper); max-width: 760px; }
+.g-axis { display: flex; justify-content: space-between; margin-left: 138px; padding-bottom: 6px; border-bottom: 1px solid var(--bd-line); font-size: 11px; color: var(--bd-muted); font-variant-numeric: tabular-nums; }
+.g-row { display: flex; align-items: center; gap: 14px; height: 34px; }
+.g-name { width: 124px; flex: none; text-align: right; font-size: 12.5px; color: var(--bd-ink2); white-space: nowrap; }
+.g-track { position: relative; flex: 1; height: 10px; border-radius: 5px; background: rgba(36, 31, 25, .07); }
+.g-track i { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: var(--bd-ink); opacity: .72; }
+.g-track i.acc { background: var(--bd-accent); opacity: 1; }
+.gantt-cap { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--bd-line); font-size: 12px; line-height: 1.7; color: var(--bd-muted); }
+.gantt-cap b { color: var(--bd-ink2); font-weight: 600; }
+
+.motion-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 30px; align-items: start; }
+.curves { display: flex; gap: 16px; flex-wrap: wrap; }
+.curve-card { flex: 1; min-width: 150px; padding: 14px 14px 12px; border-radius: 10px; border: 1px solid var(--bd-line2); background: var(--bd-paper); }
+.curve-card svg { display: block; width: 100%; height: auto; }
+.curve-card strong { display: block; margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--bd-ink); }
+.curve-card span { display: block; margin-top: 2px; font-size: 11.5px; color: var(--bd-muted); line-height: 1.6; }
+.curve-card code { font-size: 11px; color: var(--bd-ink2); }
+.usage-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.7; }
+.usage-table th { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--bd-line); font-weight: 600; color: var(--bd-ink); white-space: nowrap; width: 108px; }
+.usage-table td { vertical-align: top; padding: 10px 0; border-bottom: 1px solid var(--bd-line); color: var(--bd-ink2); }
+.usage-table code { font-size: 11.5px; color: var(--bd-muted); white-space: nowrap; }
+
+.rule-list { list-style: none; margin: 28px 0 0; padding: 0; max-width: 780px; }
+.rule-list li { position: relative; padding: 11px 0 11px 18px; border-bottom: 1px solid var(--bd-line); font-size: 13.5px; line-height: 1.75; color: var(--bd-ink2); }
+.rule-list li:first-child { border-top: 1px solid var(--bd-line); }
+.rule-list li::before { content: ""; position: absolute; left: 2px; top: 20px; width: 5px; height: 5px; border-radius: 50%; background: var(--bd-line2); }
+.rule-list em { font-style: normal; color: var(--bd-ink); font-weight: 600; }
+
+.code-block { margin-top: 22px; max-width: 780px; border-radius: 10px; border: 1px solid var(--bd-line2); background: var(--bd-paper); overflow: hidden; }
+.code-block header { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--bd-line); font-size: 12px; color: var(--bd-muted); }
+.code-block header b { font-weight: 600; color: var(--bd-ink2); }
+.code-block pre { margin: 0; padding: 12px 14px 14px; overflow-x: auto; font-size: 12px; line-height: 1.75; color: var(--bd-ink2); scrollbar-width: thin; }
+.copy-btn { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--bd-line2); font-size: 11.5px; font-weight: 500; color: var(--bd-ink2); background: transparent; }
+.copy-btn:active { background: rgba(36, 31, 25, .06); }
+.foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 96px; padding: 20px 0 44px; border-top: 1px solid var(--bd-line); font-size: 12.5px; color: var(--bd-muted); }
+
+/* ============ 手机外壳 + 界面 ============ */
+.phone-fit { display: flex; justify-content: center; position: relative; }
+.phone { flex: none; width: 370px; padding: 5px; border-radius: 54px; background: #1C1916; box-shadow: 0 0 0 1px rgba(36, 31, 25, .5), 0 3px 6px rgba(36, 28, 16, .3), 0 42px 70px -34px rgba(36, 28, 16, .55); transform-origin: top center; }
+.viewport { width: 360px; height: 800px; border-radius: 49px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: var(--paper); color: var(--paper-ink); font-family: var(--sans); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.viewport button { user-select: none; -webkit-user-select: none; }
+.screen { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 16px 30px; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
+
+.statusbar { height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 18px 0 20px; font-size: 12.5px; font-weight: 600; letter-spacing: .01em; color: var(--paper-ink); position: relative; z-index: 5; }
+.sb-time { font-variant-numeric: tabular-nums; }
+.punch { position: absolute; left: 50%; top: 9px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #16130F; box-shadow: inset 0 0 0 1px var(--paper-line2); }
+.sb-right { display: inline-flex; align-items: center; gap: 5px; }
+.sb-ic { display: block; fill: currentColor; height: 11px; width: auto; }
+.sb-batt { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; }
+.sb-batt svg { height: 11px; width: 21px; display: block; }
+.gesture { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 104px; height: 4px; border-radius: 99px; background: var(--paper-ink); opacity: .32; z-index: 80; pointer-events: none; }
+
+.appbar { height: 58px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 18px; }
+.shelf-title { flex: 1; min-width: 0; line-height: 1.2; }
+.shelf-title h1 { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: -.01em; color: var(--paper-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shelf-title p { margin-top: 3px; font-size: 11.5px; color: var(--paper-muted); }
+.icon-btn { width: 44px; height: 44px; flex: none; border-radius: 10px; display: grid; place-items: center; color: var(--paper-ink); transition: background-color .15s, transform .12s; }
+.icon-btn:active { background: var(--paper-line); transform: scale(.95); }
+
+.hint-row { margin: 2px 2px 14px; font-size: 12.5px; color: var(--paper-muted); }
+
+/* 书架流：两列；展开的书架整行占满。卡片在任何状态下大小不变。 */
+.flow { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; align-items: start; }
+.sitem { min-width: 0; }
+.sitem.open { grid-column: 1 / -1; }
+.tile-btn { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 9px; text-align: center; }
+.sitem.open .tile-btn { width: calc(50% - 7px); }
+.tile { width: 100%; aspect-ratio: 3 / 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: var(--paper-card); border: 1px solid var(--paper-line2); border-radius: 10px; transition: transform .12s; }
+.tile-btn:active .tile { transform: scale(.982); }
+.tile .ic { color: var(--accent); }
+.tile-name { font-family: var(--serif); font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--paper-ink); }
+.tile-label { font-size: 12px; color: var(--paper-muted); }
+
+/* 书页托盘：默认高度 0；展开时用高度动画拉开（唯一改变布局的动画） */
+.tray { height: 0; overflow: hidden; }
+.sitem.open .tray { height: auto; }
+.tray-in { margin-top: 10px; padding: 14px 14px 4px; background: var(--paper-tray); border: 1px solid var(--paper-line); border-radius: 8px; }
+.books { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 12px; }
+.bk { min-width: 0; text-align: center; }
+.bk-cover { display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 4; padding: 12px 9px; background: var(--paper-card); border: 1px solid var(--paper-line2); border-radius: 5px; }
+.bk-name { font-family: var(--serif); font-size: 14px; font-weight: 600; line-height: 1.52; color: var(--paper-ink); text-wrap: balance; overflow-wrap: anywhere; }
+.bk-track { display: block; height: 2px; margin-top: 10px; border-radius: 1px; background: var(--paper-line); overflow: hidden; }
+.bk-track i { display: block; height: 100%; background: var(--accent); }
+.bk-meta { display: block; margin-top: 6px; font-size: 11px; color: var(--paper-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.new-sub { display: inline-flex; align-items: center; height: 46px; padding: 0 2px; margin-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+.new-sub:active { color: #9E3325; }
+
+.toast { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); z-index: 90; max-width: 300px; padding: 9px 14px; border-radius: 8px; text-align: center; background: var(--paper-ink); color: var(--paper); font-size: 12.5px; font-weight: 500; line-height: 1.5; animation: toastIn .2s ease both; transition: opacity .2s, transform .2s; }
+.toast.out { opacity: 0; transform: translate(-50%, 6px); }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (max-width: 980px) {
+  .motion-grid { grid-template-columns: 1fr; gap: 24px; }
+}
+@media (max-width: 900px) {
+  .page { padding: 0 20px; }
+  .masthead h1 { margin-top: 40px; }
+  .block { margin-top: 76px; }
+}
+@media (max-width: 460px) {
+  .page { padding: 0 12px; }
+  .mast-row { padding-top: 20px; }
+  .mast-nav { gap: 16px; }
+  .masthead h1 { margin-top: 32px; }
+  .mast-lede { margin-top: 18px; font-size: 15px; }
+  .use { gap: 30px; }
+  .phone-col { width: 100%; max-width: 376px; }
+  .phone-fit { overflow-x: clip; }
+  .gantt { padding: 16px 12px 12px; }
+  .g-name { width: 92px; font-size: 11.5px; }
+  .g-axis { margin-left: 106px; }
+  .foot { margin-top: 70px; }
+}
+</style>
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-shelf-folder" viewBox="0 0 24 24">
+    <path d="M3.4 17.4V7A1.6 1.6 0 0 1 5 5.4h2.4L9 7h9.8a1.6 1.6 0 0 1 1.6 1.6v8.8a2.2 2.2 0 0 1-2.2 2.2H5.6a2.2 2.2 0 0 1-2.2-2.2Z"/>
+    <path d="M3.4 12.2h17"/>
+    <path d="M11.1 12.2V4.8"/>
+    <path style="stroke:var(--acc,currentColor)" d="M14.45 12.2V4"/>
+    <path d="M17.8 12.2V5.3"/>
+    <path d="M9.2 15.9h5.4"/>
+  </symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<div class="page">
+  <header class="masthead">
+    <div class="mast-row">
+      <span class="mast-name">纸页</span>
+      <nav class="mast-nav" aria-label="页面目录">
+        <a href="#demo">动画</a>
+        <a href="#timeline">时间线</a>
+        <a href="#rules">规则</a>
+      </nav>
+    </div>
+    <h1>书架的展开动画</h1>
+    <p class="mast-lede">做成「原地展开」：书架卡片留在原地，不缩放、不换位；书页托盘从卡片下方按高度拉开，下面的书架被布局自然推开。同一行被挤到下一行的书架只做平移。书架可以同时展开多个。</p>
+  </header>
+
+  <main>
+    <!-- ============ 演示 ============ -->
+    <section class="block" id="demo" aria-labelledby="demo-h">
+      <h2 id="demo-h">试一试</h2>
+      <p class="block-lede">点手机里的书架卡片展开或收起——多个可以同时开着。想看细节就开慢放：时长整体拉长到约三倍，曲线不变。</p>
+      <div class="use">
+        <div class="phone-col">
+          <div class="phone-fit"><div class="phone"><div class="viewport" id="vp"></div></div></div>
+        </div>
+        <div class="panel">
+          <div class="ctl-group">
+            <div class="ctl-label">回放方式</div>
+            <div class="seg-ctl" role="radiogroup" aria-label="回放速度">
+              <button class="on" data-speed="1" role="radio" aria-checked="true">1× 正常</button>
+              <button data-speed="0.35" role="radio" aria-checked="false">0.35× 慢放</button>
+              <button data-speed="reduced" role="radio" aria-checked="false">减弱动效</button>
+            </div>
+          </div>
+          <div class="ctl-group">
+            <div class="ctl-label">快速回放</div>
+            <div class="btn-preview">
+              <button data-demo="ai">展开「AI」</button>
+              <button data-demo="life">展开「人生」</button>
+              <button data-demo="close">收起全部</button>
+            </div>
+          </div>
+          <div class="status-line" id="status" role="status">现在：<b>未展开</b></div>
+          <ul class="use-notes">
+            <li><b>不动</b><span>书架卡片不缩放也不换位，图标和字始终是原大小。上一版把卡片缩成小卡，文字会在结尾跳一下，这就是不自然的来源。</span></li>
+            <li><b>高度展开</b><span>书页托盘高度 0 → 内容高，300ms。这是唯一改变布局的动画：下面的书架由布局同一条曲线推开，不是另一层动画。</span></li>
+            <li><b>平移</b><span>同一行被挤到下一行的书架（例如「人生」）只做平移，起止和托盘完全同步，走直线落到新位置，不缩放。</span></li>
+            <li><b>多开</b><span>每个书架各自独立，可以同时展开任意多个。收起时托盘 220ms 收回，其余书架同步归位。</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 时间线 ============ -->
+    <section class="block" id="timeline" aria-labelledby="timeline-h">
+      <h2 id="timeline-h">时间线</h2>
+      <p class="block-lede">展开 300ms：高度展开和书架让位同起同止、同一条曲线；标签先亮，内容稍后跟上。没有回弹、没有过冲、没有缩放。</p>
+
+      <div class="gantt" role="img" aria-label="展开动画时间线：标签 0 到 120ms，托盘高度 0 到 300ms，书架让位 0 到 300ms，内容淡入 60 到 260ms，封面错峰 80 到 300ms">
+        <div class="g-axis"><span>0</span><span>100</span><span>200</span><span>300 ms</span></div>
+        <div class="g-row"><span class="g-name">展开 ↔ 收起 标签</span><div class="g-track"><i style="left:0%;width:40%"></i></div></div>
+        <div class="g-row"><span class="g-name">托盘高度 0 → 内容高</span><div class="g-track"><i class="acc" style="left:0%;width:100%"></i></div></div>
+        <div class="g-row"><span class="g-name">书架让位（平移）</span><div class="g-track"><i style="left:0%;width:100%"></i></div></div>
+        <div class="g-row"><span class="g-name">内容淡入上移</span><div class="g-track"><i style="left:20%;width:66.7%"></i></div></div>
+        <div class="g-row"><span class="g-name">封面错峰入场</span><div class="g-track"><i style="left:26.7%;width:73.3%"></i></div></div>
+        <p class="gantt-cap"><b>收起（220ms）：</b>标签 0–120ms · 托盘高度 内容高 → 0（0–220ms，<code>cubic-bezier(.4, 0, .2, 1)</code>）· 内容 0–100ms 淡出 · 位置变化的书架 0–220ms 同曲线平移归位。</p>
+      </div>
+
+      <div class="motion-grid">
+        <div class="curves">
+          <div class="curve-card">
+            <svg viewBox="0 0 160 120" aria-hidden="true">
+              <rect x="10" y="10" width="140" height="100" fill="none" stroke="rgba(36,31,25,.22)" stroke-width="1"/>
+              <line x1="10" y1="110" x2="150" y2="10" stroke="rgba(36,31,25,.18)" stroke-width="1" stroke-dasharray="3 4"/>
+              <path d="M10 110 C 38 30, 45 10, 150 10" fill="none" stroke="#B23A2A" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+            <strong>展开 · 300 ms</strong>
+            <span><code>cubic-bezier(.2, .8, .25, 1)</code>　起步快、收尾慢，像纸页被自然抽出。</span>
+          </div>
+          <div class="curve-card">
+            <svg viewBox="0 0 160 120" aria-hidden="true">
+              <rect x="10" y="10" width="140" height="100" fill="none" stroke="rgba(36,31,25,.22)" stroke-width="1"/>
+              <line x1="10" y1="110" x2="150" y2="10" stroke="rgba(36,31,25,.18)" stroke-width="1" stroke-dasharray="3 4"/>
+              <path d="M10 110 C 66 110, 38 10, 150 10" fill="none" stroke="#241F19" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+            <strong>收起 · 220 ms</strong>
+            <span><code>cubic-bezier(.4, 0, .2, 1)</code>　起手稳、中间快、落地不晃。</span>
+          </div>
+        </div>
+
+        <table class="usage-table" aria-label="动效参数">
+          <tbody>
+            <tr><th>书架卡片</th><td>不动。大小、位置、字号、图标全程不变；只有按下的 0.982 轻缩。</td></tr>
+            <tr><th>书页托盘</th><td>高度 0 → 内容高，下沿裁切内容；这是唯一改变布局的动画<br><code>300ms · (.2, .8, .25, 1)</code></td></tr>
+            <tr><th>其余书架</th><td>下方书架由布局自然推开（同曲线，无需单独动画）；同一行被挤走的书架只做平移<br><code>300ms · 同曲线，同起止</code></td></tr>
+            <tr><th>托盘内容</th><td>整体上移 8px → 0 并淡入<br><code>200ms，延迟 60ms · 同曲线</code></td></tr>
+            <tr><th>书封面</th><td>上移 6px → 0 并淡入，每本再错开 30ms<br><code>160ms，延迟 80ms 起 · 同曲线</code></td></tr>
+            <tr><th>展开 / 收起</th><td>标签 120ms 线性淡入</td></tr>
+            <tr><th>收起</th><td>托盘高度 → 0（<code>220ms · (.4, 0, .2, 1)</code>）· 内容 100ms 淡出 · 位置变化的书架同曲线平移归位</td></tr>
+            <tr><th>多开</th><td>每个书架独立状态，可同时展开任意多个，互不影响</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ 规则 ============ -->
+    <section class="block" id="rules" aria-labelledby="rules-h">
+      <h2 id="rules-h">规则</h2>
+      <p class="block-lede">动画只解释一件事：这一层被拉开了。不加戏——不缩放、不换位、不变暗、不回弹。</p>
+      <ul class="rule-list">
+        <li><em>书架卡片不动。</em>展开只是把托盘从卡片下方拉出来，卡片本身不参与动画，文字和图标不会出现大小跳变。</li>
+        <li><em>只让一种东西改变布局：</em>托盘高度。下面的书架由布局以同一条曲线推开，不做第二层动画，所以不会出现两层东西互相追的感觉。</li>
+        <li><em>被挤到下一行的书架只平移。</em>时长、曲线、起止点和托盘完全一致，走直线到新位置，不缩放、不旋转。</li>
+        <li><em>可以同时展开多个。</em>每个书架各自记住展开状态，互不互斥；点「收起全部」时所有托盘一起收回。</li>
+        <li><em>可打断。</em>动画途中再点，先落到当前目标状态，再从那里开始下一次，不跳回起点。</li>
+        <li><em>拖书回「全部文档」时</em>展开状态和托盘高度不变；只有被拖的封面跟手，放下后提示行文字变深一下，不重排列表。</li>
+        <li><em>减弱动效：</em>不做高度动画与位移，直接落到最终布局，只保留 120ms 的淡入。</li>
+        <li><em>无障碍：</em>卡片按钮带 <code>aria-expanded</code>，展开后焦点留在按钮上，按阅读顺序进入托盘里的书封面。</li>
+      </ul>
+
+      <div class="code-block">
+        <header><b>Android 实现要点</b><button class="copy-btn" data-copy="code-android">复制</button></header>
+        <pre id="code-android">// 缓动曲线（API 21+，minSdk 23 可直接用）
+Interpolator EXPAND   = new PathInterpolator(0.2f, 0.8f, 0.25f, 1f);
+Interpolator COLLAPSE = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
+
+// 1) 托盘：高度 0 → 内容高度。唯一的布局动画；下面的书架会被布局自然推开
+ValueAnimator a = ValueAnimator.ofInt(0, trayFullHeight);
+a.setDuration(300); a.setInterpolator(EXPAND);
+a.addUpdateListener(v -> { tray.getLayoutParams().height = (int) v.getAnimatedValue(); tray.requestLayout(); });
+a.start();
+// 内容：alpha 0→1、translationY 8dp→0（延迟 60ms）；封面各错开 30ms
+
+// 2) 同一行被挤到下一行的书架：只平移，时长与曲线和托盘一致（x、y 一起走直线）
+other.setTranslationX(old.left - now.left);
+other.setTranslationY(old.top - now.top);
+other.animate().translationX(0).translationY(0)
+    .setDuration(300).setInterpolator(EXPAND).start();
+
+// 3) 多开：每个书架各自持有 open 状态（Map&lt;String, Boolean&gt;），展开 / 收起互不互斥
+// 4) 收起：托盘高度 current → 0，220ms，COLLAPSE；位置变化的书架同参数平移归位
+// 5) 减弱动效：直接设终值
+if (!ValueAnimator.areAnimatorsEnabled()) { /* set final layout directly */ }</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>纸页 · 本地 TXT 阅读器</span>
+    <span>书架展开动画 · 2026</span>
+  </footer>
+</div>
+
+<script>
+'use strict';
+
+/* ============ 数据 ============ */
+const SHELVES = [
+  { id: 'ai', name: 'AI', books: [
+    { t: 'GPT回答人应该怎样度过一生', p: 27 },
+    { t: 'GPT给全国大学生的一封信', p: 0 },
+    { t: 'Hello-Agents-V1.0.3-20260717-无水印', p: 15 },
+  ] },
+  { id: 'life', name: '人生', books: [
+    { t: '如何打造我们的人生OS', p: 0 },
+  ] },
+];
+
+const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.25, 1)';
+const EASE_INOUT = 'cubic-bezier(0.4, 0, 0.2, 1)';
+
+const state = { open: new Set(), speed: 1, reduced: false, busy: false };
+let running = [];
+let settleTimer = null;
+
+const vp = document.getElementById('vp');
+const statusEl = document.getElementById('status');
+
+/* ============ 小工具 ============ */
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function ic(name, size) { return `<svg class="ic" style="width:${size}px;height:${size}px" aria-hidden="true"><use href="#i-${name}"/></svg>`; }
+function D(ms) { return Math.max(1, ms / state.speed); }
+function itemEl(id) { return vp.querySelector(`.sitem[data-id="${id}"]`); }
+
+function statusbar() {
+  return `<div class="statusbar" aria-hidden="true">
+    <span class="sb-time">4:25</span>
+    <span class="punch"></span>
+    <span class="sb-right">
+      <svg class="sb-ic" viewBox="0 0 16 11" style="width:15px"><rect x="0" y="7.4" width="2.4" height="3.6" rx=".8"/><rect x="4.2" y="5.2" width="2.4" height="5.8" rx=".8"/><rect x="8.4" y="2.8" width="2.4" height="8.2" rx=".8"/><rect x="12.6" y=".4" width="2.4" height="10.6" rx=".8"/></svg>
+      <svg class="sb-ic" viewBox="0 0 16 12" style="width:15px" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.6 4.3a9 9 0 0 1 12.8 0"/><path d="M4.2 7.1a5.2 5.2 0 0 1 7.6 0"/><circle cx="8" cy="10" r="1.25" fill="currentColor" stroke="none"/></svg>
+      <span class="sb-batt">86<svg viewBox="0 0 24 12" fill="none"><rect x=".8" y=".8" width="20" height="10.4" rx="3" stroke="currentColor" stroke-width="1.4" opacity=".55"/><rect x="2.8" y="2.8" width="16" height="6.4" rx="1.4" fill="currentColor"/><path d="M22.4 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".55"/></svg></span>
+    </span>
+  </div>`;
+}
+
+function bookHTML(b) {
+  const meta = b.p > 0 ? `已读 ${b.p}%` : '未读';
+  return `<div class="bk">
+    <div class="bk-cover"><span class="bk-name">${esc(b.t)}</span></div>
+    <span class="bk-track" aria-hidden="true"><i style="width:${b.p}%"></i></span>
+    <span class="bk-meta">${meta}</span>
+  </div>`;
+}
+
+function phoneHTML() {
+  return statusbar() + `<div class="screen">
+    <header class="appbar">
+      <div class="shelf-title"><h1>纸页 · 书架</h1><p>4 本 · 本地文件夹</p></div>
+      <button class="icon-btn" data-a="more" aria-label="更多">${ic('dots', 20)}</button>
+    </header>
+    <div class="scroll">
+      <div class="hint-row">全部文档 · 拖到这里移回主页</div>
+      <div class="flow" id="flow">
+        ${SHELVES.map(s => `<section class="sitem" data-id="${s.id}" data-name="${esc(s.name)}">
+          <button class="tile-btn" data-a="toggle" data-id="${s.id}" aria-expanded="false" aria-controls="tray-${s.id}">
+            <span class="tile">${ic('shelf-folder', 46)}<span class="tile-name">${esc(s.name)}</span></span>
+            <span class="tile-label">展开</span>
+          </button>
+          <div class="tray" id="tray-${s.id}">
+            <div class="tray-in">
+              <div class="books">${s.books.map(bookHTML).join('')}</div>
+              <button class="new-sub" data-a="new-sub">＋ 新建子书架</button>
+            </div>
+          </div>
+        </section>`).join('')}
+      </div>
+    </div>
+  </div>` + '<div class="gesture" aria-hidden="true"></div>';
+}
+
+function toast(msg) {
+  vp.querySelectorAll('.toast').forEach(t => t.remove());
+  const d = document.createElement('div');
+  d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg;
+  vp.appendChild(d);
+  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 240); }, 1900);
+}
+
+/* ============ 状态与 DOM ============ */
+function applyState() {
+  vp.querySelectorAll('.sitem').forEach(it => {
+    const open = state.open.has(it.dataset.id);
+    it.classList.toggle('open', open);
+    const btn = it.querySelector('.tile-btn');
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', (open ? '收起书架 ' : '展开书架 ') + it.dataset.name);
+    it.querySelector('.tile-label').textContent = open ? '收起' : '展开';
+  });
+  const names = SHELVES.filter(s => state.open.has(s.id)).map(s => s.name);
+  statusEl.innerHTML = '现在：' + (names.length ? '已展开 <b>' + names.map(esc).join('、') + '</b>' : '<b>未展开</b>');
+}
+
+function rects() {
+  const m = new Map();
+  vp.querySelectorAll('.sitem').forEach(it => m.set(it, it.getBoundingClientRect()));
+  return m;
+}
+
+/* ============ 动画 ============ */
+function run(el, frames, opts) {
+  const a = el.animate(frames, Object.assign({ fill: 'both', easing: EASE_OUT }, opts));
+  running.push(a);
+  return a;
+}
+
+function clearAnims() {
+  running.forEach(a => { try { a.cancel(); } catch (e) {} });
+  running = [];
+  if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
+  vp.querySelectorAll('.sitem').forEach(t => { t.style.transform = ''; });
+  vp.querySelectorAll('.tray').forEach(t => { t.style.height = ''; t.style.width = ''; t.style.transform = ''; });
+  vp.querySelectorAll('.tray-in').forEach(t => { t.style.opacity = ''; t.style.transform = ''; });
+  vp.querySelectorAll('.bk').forEach(t => { t.style.opacity = ''; t.style.transform = ''; });
+  state.busy = false;
+  applyState();
+}
+
+/* 展开：卡片不动；托盘高度 0 → 内容高（唯一布局动画）；被挤走的书架同曲线平移 */
+function expand(id) {
+  if (state.open.has(id)) return;
+  if (state.reduced) {
+    state.open.add(id);
+    applyState();
+    const tin = itemEl(id).querySelector('.tray-in');
+    const a = tin.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'linear' });
+    running.push(a);
+    settleTimer = setTimeout(clearAnims, 170);
+    return;
+  }
+  state.busy = true;
+  const item = itemEl(id);
+  const old = rects();
+
+  // 切到展开状态；托盘先用 0 高度占位，量出流程起点
+  state.open.add(id);
+  applyState();
+  const tray = item.querySelector('.tray');
+  const tin = tray.querySelector('.tray-in');
+  const fullH = tray.offsetHeight;
+  tray.style.height = '0px';
+  const start = rects();
+
+  // 同一行被挤到下一行的书架（包括正在展开的这一张）：纯平移，起止与托盘高度动画完全同步（同一条 p(t)）
+  vp.querySelectorAll('.sitem').forEach(it => {
+    const o = old.get(it), s = start.get(it);
+    const dx = o.left - s.left, dy = o.top - s.top;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      run(it, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: D(300), easing: EASE_OUT });
+    }
+  });
+
+  // 托盘：高度 0 → 内容高
+  run(tray, [{ height: '0px' }, { height: fullH + 'px' }], { duration: D(300), easing: EASE_OUT });
+
+  // 内容与封面：只动透明度与位移，不影响布局
+  run(tin, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: D(200), delay: D(60), easing: EASE_OUT });
+  tray.querySelectorAll('.bk').forEach((bk, i) => {
+    run(bk, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: D(160), delay: D(80 + i * 30), easing: EASE_OUT });
+  });
+  run(item.querySelector('.tile-label'), [{ opacity: .2 }, { opacity: 1 }], { duration: D(120), easing: 'linear' });
+
+  const n = tray.querySelectorAll('.bk').length;
+  const total = Math.max(D(300), D(80 + Math.max(0, n - 1) * 30 + 160), D(60) + D(200));
+  settleTimer = setTimeout(clearAnims, total + 60);
+}
+
+/* 收起（可一次收多个）：托盘高度 → 0；位置变化的书架同曲线平移归位 */
+function collapseIds(ids) {
+  ids = ids.filter(id => state.open.has(id));
+  if (!ids.length) return;
+  if (state.reduced) {
+    ids.forEach(id => state.open.delete(id));
+    applyState();
+    return;
+  }
+  state.busy = true;
+  const items = [...vp.querySelectorAll('.sitem')];
+  const old = rects();
+  const geo = new Map();
+  ids.forEach(id => {
+    const it = itemEl(id);
+    const tr = it.querySelector('.tray');
+    const r = tr.getBoundingClientRect();
+    geo.set(id, { h: tr.offsetHeight, w: r.width });
+  });
+
+  ids.forEach(id => state.open.delete(id));
+  applyState();
+
+  // 把要收起的托盘先按原高度、原宽度钉住，布局回到“旧排列”
+  ids.forEach(id => {
+    const tr = itemEl(id).querySelector('.tray');
+    tr.style.height = geo.get(id).h + 'px';
+    tr.style.width = geo.get(id).w + 'px';
+  });
+  const start = rects();
+
+  // 位置有变化的书架：纯平移（旧位置 → 起点），与高度收回同曲线
+  items.forEach(it => {
+    const o = old.get(it), s = start.get(it);
+    const dx = o.left - s.left, dy = o.top - s.top;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      run(it, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: D(220), easing: EASE_INOUT });
+    }
+  });
+
+  ids.forEach(id => {
+    const it = itemEl(id);
+    const tr = it.querySelector('.tray');
+    const o = old.get(it), s = start.get(it);
+    const dx = o.left - s.left;   // 托盘在自己旧位置原地收回，不跟着卡片滑走
+    run(tr, [
+      { transform: 'translateX(0px)', height: geo.get(id).h + 'px' },
+      { transform: `translateX(${dx}px)`, height: '0px' },
+    ], { duration: D(220), easing: EASE_INOUT });
+    run(tr.querySelector('.tray-in'), [{ opacity: 1 }, { opacity: 0 }], { duration: D(100), easing: 'linear' });
+    run(it.querySelector('.tile-label'), [{ opacity: .2 }, { opacity: 1 }], { duration: D(120), easing: 'linear' });
+  });
+
+  settleTimer = setTimeout(clearAnims, D(220) + 60);
+}
+
+/* ============ 交互 ============ */
+vp.innerHTML = phoneHTML();
+
+vp.addEventListener('click', e => {
+  const a = e.target.closest('[data-a]');
+  if (!a) return;
+  if (a.dataset.a === 'toggle') {
+    if (state.busy) clearAnims();
+    const id = a.dataset.id;
+    if (state.open.has(id)) collapseIds([id]);
+    else expand(id);
+  } else if (a.dataset.a === 'new-sub') toast('原型演示：新建子书架');
+  else if (a.dataset.a === 'more') toast('原型演示：主页设置');
+});
+
+document.querySelectorAll('.btn-preview button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (state.busy) clearAnims();
+    const v = btn.dataset.demo;
+    if (v === 'close') { collapseIds([...state.open]); return; }
+    if (!state.open.has(v)) expand(v);
+  });
+});
+
+document.querySelectorAll('.seg-ctl button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.seg-ctl button').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-checked', 'false'); });
+    btn.classList.add('on'); btn.setAttribute('aria-checked', 'true');
+    const v = btn.dataset.speed;
+    if (v === 'reduced') { state.reduced = true; }
+    else { state.reduced = false; state.speed = parseFloat(v); }
+  });
+});
+
+document.querySelectorAll('.copy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const el = document.getElementById(btn.dataset.copy);
+    if (!el) return;
+    const text = el.textContent;
+    const done = () => { const old = btn.textContent; btn.textContent = '已复制'; setTimeout(() => { btn.textContent = old; }, 1400); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done);
+    else done();
+  });
+});
+
+/* 小屏缩放手机 */
+function fitPhone() {
+  const card = document.querySelector('.phone-col');
+  const fit = card.querySelector('.phone-fit');
+  const phone = fit.querySelector('.phone');
+  const avail = fit.clientWidth || card.clientWidth;
+  const s = Math.min(1, (avail - 2) / 370);
+  phone.style.transform = s < 1 ? 'scale(' + s + ')' : 'none';
+  fit.style.height = (810 * s) + 'px';
+}
+window.addEventListener('resize', fitPhone);
+fitPhone();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPhone);
+
+applyState();
+</script>
+</body>
+</html>

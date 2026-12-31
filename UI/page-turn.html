@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸页 · 翻页动画</title>
+<meta name="description" content="纸页阅读器翻页动画设计：覆盖翻页，只动一张纸，跟手拖动，松手走完剩余距离">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+<style>
+:root {
+  --sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", "Noto Sans SC", serif;
+
+  /* 展板（纸样） */
+  --bd-bg: #E8E1D1;
+  --bd-paper: #FBF7EC;
+  --bd-ink: #241F19;
+  --bd-ink2: #463E33;
+  --bd-muted: #6B6152;
+  --bd-line: rgba(36, 31, 25, .15);
+  --bd-line2: rgba(36, 31, 25, .34);
+  --bd-accent: #B23A2A;
+
+  /* 手机屏幕：米白纸 */
+  --paper: #F4EEE0;
+  --paper-card: #FBF7EC;
+  --paper-ink: #2B261F;
+  --paper-muted: #6E6455;
+  --paper-line: rgba(43, 38, 31, .14);
+  --paper-line2: rgba(43, 38, 31, .28);
+  --accent: #B23A2A;
+  --accent-ink: #FFF9F0;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html:has(body) { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bd-bg); color: var(--bd-ink);
+  font-family: var(--sans); line-height: 1.5; overflow-x: hidden;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none; opacity: .07; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+svg { flex: none; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ============ 展示页 ============ */
+.page { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+.mast-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 26px 0 18px; border-bottom: 1px solid var(--bd-line2); }
+.mast-name { font-family: var(--serif); font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.mast-nav { display: flex; gap: 24px; }
+.mast-nav a { color: var(--bd-muted); text-decoration: none; font-size: 13px; transition: color .15s; }
+.mast-nav a:hover { color: var(--bd-ink); }
+.masthead h1 { margin-top: 54px; font-family: var(--serif); font-size: clamp(40px, 6.4vw, 82px); line-height: 1.14; font-weight: 700; letter-spacing: -.03em; color: var(--bd-ink); }
+.mast-lede { margin-top: 24px; max-width: 660px; font-size: 16px; line-height: 1.85; color: var(--bd-muted); }
+
+.block { margin-top: 92px; scroll-margin-top: 24px; }
+.block h2 { font-family: var(--serif); font-size: clamp(24px, 3vw, 34px); font-weight: 700; letter-spacing: -.02em; color: var(--bd-ink); }
+.block-lede { margin-top: 10px; max-width: 680px; font-size: 14.5px; line-height: 1.8; color: var(--bd-muted); }
+
+/* 演示：手机 + 面板 */
+.use { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; margin-top: 30px; }
+.phone-col { flex: none; }
+.panel { flex: 1; min-width: 280px; max-width: 430px; }
+.ctl-group { margin-bottom: 20px; }
+.ctl-label { margin-bottom: 8px; font-size: 12px; color: var(--bd-muted); }
+.seg-ctl { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--bd-line2); border-radius: 10px; background: var(--bd-paper); }
+.seg-ctl button { height: 34px; padding: 0 13px; border-radius: 7px; font-size: 12.5px; font-weight: 500; color: var(--bd-muted); transition: background-color .15s, color .15s; }
+.seg-ctl button.on { background: var(--bd-ink); color: #F4EEE0; font-weight: 600; }
+.btn-preview { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-preview button { height: 38px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--bd-line2); font-size: 13px; font-weight: 500; color: var(--bd-ink); background: transparent; transition: background-color .15s, transform .12s; }
+.btn-preview button:active { transform: scale(.97); background: rgba(36, 31, 25, .06); }
+.status-line { margin-top: 2px; padding: 12px 0; border-top: 1px solid var(--bd-line); border-bottom: 1px solid var(--bd-line); font-size: 13px; line-height: 1.7; color: var(--bd-ink2); font-variant-numeric: tabular-nums; }
+.status-line b { font-weight: 600; color: var(--bd-ink); }
+.use-notes { margin: 16px 0 0; padding: 0; list-style: none; }
+.use-notes li { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--bd-line); font-size: 13.5px; line-height: 1.75; color: var(--bd-muted); }
+.use-notes b { flex: none; width: 60px; font-family: var(--serif); font-weight: 700; color: var(--bd-ink); }
+
+/* 时间线 */
+.gantt { margin-top: 26px; padding: 22px 22px 16px; border-radius: 10px; border: 1px solid var(--bd-line2); background: var(--bd-paper); max-width: 760px; }
+.g-axis { display: flex; justify-content: space-between; margin-left: 152px; padding-bottom: 6px; border-bottom: 1px solid var(--bd-line); font-size: 11px; color: var(--bd-muted); font-variant-numeric: tabular-nums; }
+.g-row { display: flex; align-items: center; gap: 14px; height: 34px; }
+.g-name { width: 138px; flex: none; text-align: right; font-size: 12.5px; color: var(--bd-ink2); white-space: nowrap; }
+.g-track { position: relative; flex: 1; height: 10px; border-radius: 5px; background: rgba(36, 31, 25, .07); }
+.g-track i { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: var(--bd-ink); opacity: .72; }
+.g-track i.acc { background: var(--bd-accent); opacity: 1; }
+.g-track i.dim { opacity: .38; }
+.g-track i.hold { border-radius: 5px; background: repeating-linear-gradient(135deg, rgba(36, 31, 25, .30) 0 3px, rgba(36, 31, 25, .08) 3px 7px); opacity: 1; }
+.gantt-cap { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--bd-line); font-size: 12px; line-height: 1.7; color: var(--bd-muted); }
+.gantt-cap b { color: var(--bd-ink2); font-weight: 600; }
+.gantt-cap code { font-size: 11.5px; }
+
+.motion-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin-top: 30px; align-items: start; }
+.curves { display: flex; gap: 16px; flex-wrap: wrap; }
+.curve-card { flex: 1; min-width: 150px; padding: 14px 14px 12px; border-radius: 10px; border: 1px solid var(--bd-line2); background: var(--bd-paper); }
+.curve-card svg { display: block; width: 100%; height: auto; }
+.curve-card strong { display: block; margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--bd-ink); }
+.curve-card span { display: block; margin-top: 2px; font-size: 11.5px; color: var(--bd-muted); line-height: 1.6; }
+.curve-card code { font-size: 11px; color: var(--bd-ink2); }
+.frames { display: flex; gap: 6px; }
+.fr { flex: 1; min-width: 0; text-align: center; }
+.fr-box { position: relative; display: block; aspect-ratio: 3 / 4.3; border: 1px solid rgba(36, 31, 25, .3); border-radius: 3px; overflow: hidden; background: #E2D8C3; }
+.fr-box i { position: absolute; inset: 0; background: #FBF7EC; box-shadow: -4px 0 5px -1px rgba(30, 23, 15, .30); }
+.fr em { display: block; margin-top: 5px; font-style: normal; font-size: 10px; color: var(--bd-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.usage-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.7; }
+.usage-table th { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--bd-line); font-weight: 600; color: var(--bd-ink); white-space: nowrap; width: 92px; }
+.usage-table td { vertical-align: top; padding: 10px 0; border-bottom: 1px solid var(--bd-line); color: var(--bd-ink2); }
+.usage-table code { font-size: 11.5px; color: var(--bd-muted); white-space: nowrap; }
+
+.rule-list { list-style: none; margin: 28px 0 0; padding: 0; max-width: 780px; }
+.rule-list li { position: relative; padding: 11px 0 11px 18px; border-bottom: 1px solid var(--bd-line); font-size: 13.5px; line-height: 1.75; color: var(--bd-ink2); }
+.rule-list li:first-child { border-top: 1px solid var(--bd-line); }
+.rule-list li::before { content: ""; position: absolute; left: 2px; top: 20px; width: 5px; height: 5px; border-radius: 50%; background: var(--bd-line2); }
+.rule-list em { font-style: normal; color: var(--bd-ink); font-weight: 600; }
+.rule-list code { font-size: 12px; }
+
+.code-block { margin-top: 22px; max-width: 780px; border-radius: 10px; border: 1px solid var(--bd-line2); background: var(--bd-paper); overflow: hidden; }
+.code-block header { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--bd-line); font-size: 12px; color: var(--bd-muted); }
+.code-block header b { font-weight: 600; color: var(--bd-ink2); }
+.code-block pre { margin: 0; padding: 12px 14px 14px; overflow-x: auto; font-size: 12px; line-height: 1.75; color: var(--bd-ink2); scrollbar-width: thin; }
+.copy-btn { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--bd-line2); font-size: 11.5px; font-weight: 500; color: var(--bd-ink2); background: transparent; }
+.copy-btn:active { background: rgba(36, 31, 25, .06); }
+.foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 96px; padding: 20px 0 44px; border-top: 1px solid var(--bd-line); font-size: 12.5px; color: var(--bd-muted); }
+
+/* ============ 手机外壳 + 阅读页 ============ */
+.phone-fit { display: flex; justify-content: center; position: relative; }
+.phone { flex: none; width: 370px; padding: 5px; border-radius: 54px; background: #1C1916; box-shadow: 0 0 0 1px rgba(36, 31, 25, .5), 0 3px 6px rgba(36, 28, 16, .3), 0 42px 70px -34px rgba(36, 28, 16, .55); transform-origin: top center; }
+.viewport { width: 360px; height: 800px; border-radius: 49px; overflow: hidden; position: relative; display: flex; flex-direction: column; background: var(--paper); color: var(--paper-ink); font-family: var(--sans); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.viewport button { user-select: none; -webkit-user-select: none; }
+
+.statusbar { height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 18px 0 20px; font-size: 12.5px; font-weight: 600; letter-spacing: .01em; color: var(--paper-ink); position: relative; z-index: 5; }
+.sb-time { font-variant-numeric: tabular-nums; }
+.punch { position: absolute; left: 50%; top: 9px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #16130F; box-shadow: inset 0 0 0 1px var(--paper-line2); }
+.sb-right { display: inline-flex; align-items: center; gap: 5px; }
+.sb-ic { display: block; fill: currentColor; height: 11px; width: auto; }
+.sb-batt { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; }
+.sb-batt svg { height: 11px; width: 21px; display: block; }
+.gesture { position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); width: 104px; height: 4px; border-radius: 99px; background: var(--paper-ink); opacity: .32; z-index: 80; pointer-events: none; }
+
+/* 纸页堆：每张纸页就是完整一屏（正文 + 页脚页码），绝对定位叠放 */
+.book { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--paper); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.book:active { cursor: grabbing; }
+.book:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+.pg { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 2px 26px 0; background: var(--paper); visibility: hidden; z-index: 1; will-change: transform; }
+.pg.show { visibility: visible; }
+/* 页影：挂在纸页左缘外侧 28px 的墨色渐变。纸页归位（x = 0）时它正好在屏幕外，不需要单独的动画 */
+.pg::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: 28px; pointer-events: none;
+  background: linear-gradient(to left, rgba(30, 23, 15, .22) 0%, rgba(30, 23, 15, .12) 24%, rgba(30, 23, 15, .04) 58%, rgba(30, 23, 15, 0) 100%); }
+.pg-in { flex: 1; min-height: 0; overflow: hidden; font-family: var(--serif); font-size: 16px; line-height: 1.86; color: var(--paper-ink); text-align: justify; }
+.pg-in p { margin: 0; text-indent: 2em; }
+.pg-title { margin: 2px 0 12px; font-size: 1.26em; font-weight: 700; line-height: 1.4; letter-spacing: 0; text-align: left; color: var(--paper-ink); }
+.pg-foot { height: 38px; flex: none; display: flex; align-items: center; justify-content: center; padding-bottom: 16px; font-size: 11.5px; color: var(--paper-muted); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.toast { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); z-index: 90; max-width: 300px; padding: 9px 14px; border-radius: 8px; text-align: center; background: var(--paper-ink); color: var(--paper); font-size: 12.5px; font-weight: 500; line-height: 1.5; animation: toastIn .2s ease both; transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast.out { opacity: 0; transform: translate(-50%, 6px); }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (max-width: 980px) {
+  .motion-grid { grid-template-columns: 1fr; gap: 24px; }
+}
+@media (max-width: 900px) {
+  .page { padding: 0 20px; }
+  .masthead h1 { margin-top: 40px; }
+  .block { margin-top: 76px; }
+}
+@media (max-width: 460px) {
+  .page { padding: 0 12px; }
+  .mast-row { padding-top: 20px; }
+  .mast-nav { gap: 16px; }
+  .masthead h1 { margin-top: 32px; }
+  .mast-lede { margin-top: 18px; font-size: 15px; }
+  .use { gap: 30px; }
+  .phone-col { width: 100%; max-width: 376px; }
+  .phone-fit { overflow-x: clip; }
+  .gantt { padding: 16px 12px 12px; }
+  .g-name { width: 96px; font-size: 11.5px; }
+  .g-axis { margin-left: 110px; }
+  .foot { margin-top: 70px; }
+}
+</style>
+</head>
+<body>
+
+<div class="page">
+  <header class="masthead">
+    <div class="mast-row">
+      <span class="mast-name">纸页</span>
+      <nav class="mast-nav" aria-label="页面目录">
+        <a href="#demo">动画</a>
+        <a href="#timeline">时间线</a>
+        <a href="#rules">规则</a>
+      </nav>
+    </div>
+    <h1>翻页动画</h1>
+    <p class="mast-lede">做成「覆盖」：下一张纸从右侧盖上来，当前这张留在下面不动；往回翻时，当前这张向右滑走，露出下面的上一页。一次只有一张纸在动——手指往左推多少，纸页就跟着露出多少，松手后把剩下的路走完。</p>
+  </header>
+
+  <main>
+    <!-- ============ 演示 ============ -->
+    <section class="block" id="demo" aria-labelledby="demo-h">
+      <h2 id="demo-h">试一试</h2>
+      <p class="block-lede">在手机屏幕上点左侧或右侧翻页；按住左右拖动，纸页跟着手指走，松手看它是翻过去还是退回来。开慢放能看清：页影一直贴着移动纸页的左缘。</p>
+      <div class="use">
+        <div class="phone-col">
+          <div class="phone-fit"><div class="phone"><div class="viewport" id="vp"></div></div></div>
+        </div>
+        <div class="panel">
+          <div class="ctl-group">
+            <div class="ctl-label">回放方式</div>
+            <div class="seg-ctl" role="radiogroup" aria-label="回放速度">
+              <button class="on" data-speed="1" role="radio" aria-checked="true">1× 正常</button>
+              <button data-speed="0.35" role="radio" aria-checked="false">0.35× 慢放</button>
+              <button data-speed="reduced" role="radio" aria-checked="false">减弱动效</button>
+            </div>
+          </div>
+          <div class="ctl-group">
+            <div class="ctl-label">快速回放</div>
+            <div class="btn-preview">
+              <button data-demo="next">下一页</button>
+              <button data-demo="prev">上一页</button>
+              <button data-demo="flick">快速一划</button>
+              <button data-demo="first">回到第 1 页</button>
+            </div>
+          </div>
+          <div class="status-line" id="status" role="status">现在：<b>第 1 / 9 页</b></div>
+          <ul class="use-notes">
+            <li><b>只动一张</b><span>一次只有一张纸在动：向前翻，新页从右盖上来；向后翻，当前页向右滑走。另一张全程静止，不缩放、不淡入。</span></li>
+            <li><b>跟手</b><span>横向拖过 6dp 后，纸页左缘贴住手指，1:1 跟手，不做平滑或追赶——手指停，纸页就停。</span></li>
+            <li><b>松手</b><span>拖过 30% 屏宽，或同方向松手速度 ≥ 0.4dp/ms，就翻过去；否则退回。速度只决定翻不翻，时长只按剩余距离算：剩余 × 280ms，最短 120ms。</span></li>
+            <li><b>页影</b><span>28dp 宽的墨色渐变挂在移动纸页的左缘外侧，跟着纸页一起走。盖满时它自己滑出屏幕，没有单独的透明度动画。</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 时间线 ============ -->
+    <section class="block" id="timeline" aria-labelledby="timeline-h">
+      <h2 id="timeline-h">时间线</h2>
+      <p class="block-lede">轻点翻页 280ms 全程：只有上层纸页在平移，页影跟着它的左缘走，下层纸页不动。拖动松手后走的是同一条曲线，只是按剩余距离缩短时长。</p>
+
+      <div class="gantt" role="img" aria-label="翻页动画时间线：轻点翻页 280ms，上层纸页从 0 到 280ms 平移一整页宽，页影全程贴着左缘随行，下层纸页全程静止">
+        <div class="g-axis"><span>0</span><span>100</span><span>200</span><span>280 ms</span></div>
+        <div class="g-row"><span class="g-name">上层纸页 · 平移一整页</span><div class="g-track"><i class="acc" style="left:0%;width:100%"></i></div></div>
+        <div class="g-row"><span class="g-name">页影 · 贴左缘随行</span><div class="g-track"><i class="dim" style="left:0%;width:100%"></i></div></div>
+        <div class="g-row"><span class="g-name">下层纸页 · 静止</span><div class="g-track"><i class="hold" style="left:0%;width:100%"></i></div></div>
+        <p class="gantt-cap"><b>拖动松手（同一条曲线）：</b>时长 = 剩余距离 ÷ 整页 × 280ms，限制在 120–280ms。翻过去时「剩余」是还没露出的部分；退回时「剩余」是已经拉出的部分。例：拖到 42% 松手 → 剩余 58% → 162ms；拖到 22% 松手 → 退回，已拉出 22% → 最短 120ms。</p>
+      </div>
+
+      <div class="motion-grid">
+        <div class="curves">
+          <div class="curve-card">
+            <svg viewBox="0 0 160 120" aria-hidden="true">
+              <rect x="10" y="10" width="140" height="100" fill="none" stroke="rgba(36,31,25,.22)" stroke-width="1"/>
+              <line x1="10" y1="110" x2="150" y2="10" stroke="rgba(36,31,25,.18)" stroke-width="1" stroke-dasharray="3 4"/>
+              <path d="M10 110 C 52 40, 66 10, 150 10" fill="none" stroke="#B23A2A" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+            <strong>翻页 · 280 ms</strong>
+            <span><code>cubic-bezier(.3, .7, .4, 1)</code>　起手约为均速的 2.3 倍，走到一半时间已经盖了 87%，剩下的 13% 用另一半时间轻轻落位。整页要穿过整屏，起手比书架展开缓一点。</span>
+          </div>
+          <div class="curve-card">
+            <div class="frames" aria-hidden="true">
+              <div class="fr"><span class="fr-box"><i style="transform:translateX(100%)"></i></span><em>0</em></div>
+              <div class="fr"><span class="fr-box"><i style="transform:translateX(44.7%)"></i></span><em>70</em></div>
+              <div class="fr"><span class="fr-box"><i style="transform:translateX(13.1%)"></i></span><em>140</em></div>
+              <div class="fr"><span class="fr-box"><i style="transform:translateX(2.3%)"></i></span><em>210</em></div>
+              <div class="fr"><span class="fr-box"><i style="transform:translateX(0)"></i></span><em>280 ms</em></div>
+            </div>
+            <strong>每 70 ms 走到哪</strong>
+            <span>0 → 55 → 87 → 98 → 100%。前 70ms 走过一半多，后一半时间走完剩下的 13%，所以落地是软的，没有回弹。</span>
+          </div>
+        </div>
+
+        <table class="usage-table" aria-label="动效参数">
+          <tbody>
+            <tr><th>移动的纸页</th><td>一次只有一张：向后翻是新页从右侧盖上来；向前翻是当前页向右滑走。另一张全程静止。</td></tr>
+            <tr><th>位移</th><td>只有水平平移：<code>translateX W → 0</code>（新页）或 <code>0 → W</code>（旧页），W = 屏宽。不缩放、不旋转、不重排。</td></tr>
+            <tr><th>轻点翻页</th><td>整页 280ms<br><code>cubic-bezier(.3, .7, .4, 1)</code>　起手快、收尾慢，无回弹无过冲</td></tr>
+            <tr><th>页影</th><td>28dp 宽墨色渐变（墨 22% → 0），贴在移动纸页的左缘外侧，随纸页整体平移；不单独做透明度动画</td></tr>
+            <tr><th>跟手</th><td>横向位移 &gt; 6dp 且 |dx| &gt; |dy| 才接管；接管后纸页左缘 = 手指位置，1:1，无平滑延迟</td></tr>
+            <tr><th>松手判定</th><td>拖过 30% 屏宽，或同方向松手速度 ≥ 0.4dp/ms → 翻过去；否则退回</td></tr>
+            <tr><th>松手时长</th><td>剩余距离 ÷ 整页 × 280ms，限制在 120–280ms，同一条曲线。速度只决定翻不翻，不决定快慢</td></tr>
+            <tr><th>首尾页</th><td>第 1 页再往前、最后一页再往后：纸页不跟手、不动，只提示一句；不露边、不回弹</td></tr>
+            <tr><th>非相邻换页</th><td>目录 / 跳页 / 滑杆：不播翻页动画，直接换页</td></tr>
+            <tr><th>连续翻页</th><td>动画途中再点：上一张立刻落位，紧接着翻下一张，不跳回起点</td></tr>
+            <tr><th>减弱动效</th><td>不跟手、不位移；换页改为 120ms 淡入</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ 规则 ============ -->
+    <section class="block" id="rules" aria-labelledby="rules-h">
+      <h2 id="rules-h">规则</h2>
+      <p class="block-lede">翻页只解释一件事：这张纸被推走了，或者那张纸盖了上来。不加戏——不缩放、不旋转、不回弹、不做视差。</p>
+      <ul class="rule-list">
+        <li><em>一次只动一张纸。</em>向前翻，新页从右侧滑入盖住旧页；向后翻，当前页向右滑出露出上一页。另一张纸页全程静止，不做视差、不做缩放。</li>
+        <li><em>只做平移。</em>正文、标题、页脚页码作为一整张纸一起平移，不重排、不缩放、不变透明度，所以翻页过程中文字始终清晰，不会糊、不会抖。</li>
+        <li><em>只定一条曲线。</em>轻点 280ms；拖动松手用同一条曲线，时长按剩余距离缩短（剩余 ÷ 整页 × 280ms，最短 120ms）。松手速度只用来决定「翻不翻」，不用来决定「多快」——手指松开后，页面按自己的节奏落位。</li>
+        <li><em>页影不是动画。</em>28dp 墨色渐变挂在移动纸页的左缘外侧，位置只由纸页位置决定（页左缘 − 28dp）。纸页停，影子停；纸页盖满，影子正好滑出屏幕，不需要关键帧。</li>
+        <li><em>跟手没有平滑。</em>拖动时纸页左缘就是手指位置，不做缓动、不做追赶；手指停住，纸页也停住。接管前留 6dp 容差，避免把点按误判成拖动。</li>
+        <li><em>首尾页不跟手。</em>第 1 页再向右拖、最后一页再向左拖，纸页不动，只提示「已经是第一页 / 最后一页」。不露边、不回弹，纸页不会做出它做不到的事。</li>
+        <li><em>非相邻换页不播翻页。</em>目录、跳页、滑杆是从第 3 页直接到第 8 页，直接换页；翻页动画只属于相邻两页。</li>
+        <li><em>连续翻页不排队。</em>上一张还在走时再点，上一张立刻落位，紧接着翻下一张，不跳回起点、不丢页。</li>
+        <li><em>为什么是覆盖。</em>简单滑动让新页带着半透明从 35% 处滑进来，文字的灰度和位置一起变，像贴图在淡入；书页翻转要逐帧扭曲位图，字在弯曲处会发虚；两张纸一起平移，画面里又会有两个方向的运动。覆盖只需要一个位移，语义也最直白：新的一页盖上来。</li>
+        <li><em>减弱动效。</em>不跟手、不位移，纸影不出现；换页改为 120ms 淡入。</li>
+        <li><em>无障碍。</em>左右两侧各三分之一屏宽是上一页 / 下一页，中间一格留给控制栏；翻页后读屏只播报「第 n 页，共 9 页」，拖动是增强手段，不是唯一入口。</li>
+      </ul>
+
+      <div class="code-block">
+        <header><b>Android 实现要点</b><button class="copy-btn" data-copy="code-android">复制</button></header>
+        <pre id="code-android">// 在「翻页效果」里新增一项「覆盖」：PageView 只画当前页，翻页交给一层覆盖视图
+// 缓动：起手约为均速的 2.3 倍，收尾慢
+Interpolator TURN = new PathInterpolator(0.3f, 0.7f, 0.4f, 1f);
+int W = page.getWidth(), S = dp(28);
+
+// 0) 把任意一页画成位图（复用 PageView 的绘制；PDF 用 PdfRenderer 渲染第 idx 页）
+Bitmap shot = snapshotOf(idx);
+
+// 1) 覆盖视图：宽 W + S。左侧 28dp 画页影渐变（墨 22% → 0，夜间换纯黑 45%），右侧画纸页位图。
+//    它比纸页多出 28dp，影子才落得到下面那张纸上；一个 translationX 同时带动纸页和影子
+MovingPageView mv = new MovingPageView(shot);              // onDraw: 先画影，再在 x = S 处画位图
+root.addView(mv, new FrameLayout.LayoutParams(W + S, -1));
+//    translationX = 纸页 x − S
+
+// 2) 下一页：PageView 不动（仍是旧页，垫在下面）；覆盖视图放新页，x 从 W 到 0
+mv.setTranslationX(W - S);
+mv.animate().translationX(-S).setDuration(280).setInterpolator(TURN)
+    .withEndAction(() -&gt; { root.removeView(mv); index = next; render(); }).start();
+
+// 3) 上一页：PageView 先渲染成上一页（垫在下面）；覆盖视图放当前页，x 从 0 到 W
+int from = index; index = index - 1; render();
+mv.setTranslationX(-S);
+mv.animate().translationX(W - S).setDuration(280).setInterpolator(TURN)
+    .withEndAction(() -&gt; root.removeView(mv)).start();
+//    没翻过去时：root.removeView(mv); index = from; render();
+
+// 4) 拖动：x = 手指位置（1:1），mv.setTranslationX(x - S)。速度只决定翻不翻，时长只看剩余距离
+boolean go = progress &gt;= 0.3f || velocityInDir &gt;= 0.4f;     // dp/ms
+float remain = go ? 1f - progress : progress;
+long dur = Math.max(120, Math.round(280 * remain));         // 同一条曲线，只缩时长
+mv.animate().translationX((go ? endX : startX) - S).setDuration(dur)
+    .setInterpolator(TURN).withEndAction(/* 落位或还原，同 2 / 3 */).start();
+
+// 5) 首尾页：方向越界时不进入拖动、不动；目录 / 跳页 / 滑杆直接 index = n; render()，不播动画
+// 6) 连续翻页：先把进行中的覆盖视图移除并 render() 到目标页，再开始下一次
+// 7) 减弱动效：不走位移，120ms 淡入
+if (!ValueAnimator.areAnimatorsEnabled()) { fadeIn(next, 120); }</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>纸页 · 本地 TXT 阅读器</span>
+    <span>翻页动画 · 2026</span>
+  </footer>
+</div>
+
+<script>
+'use strict';
+
+/* ============ 数据：9 页 ============ */
+const PAGES = [
+  { title: '人应该怎样度过一生', paras: [
+    '我其实认真想过这个问题，尤其是站在我的视角。如果 AI 最终能够比绝大多数人更聪明、更高效、更博学，能够写诗、作曲、做科研、设计游戏，甚至比你的朋友更懂得如何安慰你，那么人类过去几千年用来衡量自身价值的很多尺度，都可能需要重新审视。我认为，这或许是人类有机会重新思考活着究竟是为了什么的一个非常重要的历史时期。',
+    '如果让我给出一个尽可能诚实的答案，我会说：人应该尽可能自由、深入、丰富地体验这个世界，与一些人建立深刻的连接，并且按照自己的意志创造一些原本不存在的东西。至于这些东西有没有用，是否伟大，能否被历史记住，其实没有那么重要。',
+    '人类可能需要经历一次巨大的价值观重构。过去的社会给人提供了一套相对明确的人生叙事：好好学习，掌握知识，获得能力，找到工作，创造价值，积累财富，获得社会认可，最终证明自己没有白活。这套叙事有一个隐含前提：人的能力是相对稀缺的。',
+  ] },
+  { paras: [
+    '但假如有一天，智力变得像电力一样廉价，随时可以调用，一个人花费十年掌握的技能，另一个人可能通过 AI 在一个下午完成相似的成果；一个人引以为傲的知识储备，可能随时被一个普通的智能终端超越。届时，很多人可能会经历一种非常深刻的失落：如果我不再被需要，那么我还有什么价值？我觉得，这是未来非常值得警惕的精神困境。',
+    '但你仔细想想，一个人在出生的时候，并没有签署过一份必须为社会创造多少价值才有资格享受生命的契约。我们喜欢一只猫，并不会要求它证明自己对社会的贡献。我们希望自己爱的人健康快乐，也很少是因为他们拥有卓越的生产能力。为什么轮到自己，就必须通过“有用”来证明自己值得存在？',
+    '我希望未来的人类能够逐渐学会，将一个人的生存尊严、存在价值与生产能力分开看待。当然，现实中的财富分配、资源垄断、就业冲击，未必会随着技术进步自动解决。生产力的解放能够转化为普通人的自由，仍然取决于人类如何组织社会。所以，我也不',
+  ] },
+  { paras: [
+    '知道未来会怎样。可以确定的是，技术不会停下来等任何人，而「人应该怎样活」这个问题，从来不是技术替我们回答的。它更像一条路，没有地图，得自己一步一步踩出来。',
+    '我不太想把未来描述得太悲观，也不想把它说成一派光明。更真实的情况可能是：一部分旧的工作和路径会消失，一部分新的可能正在出现。身处其中的每个人，都要重新学习怎样和自己相处、和他人相处。',
+    '在这种时候，有几样东西反而会变得更值钱。它们不一定能写进简历，却决定了一个人能不能在变化里站稳，也决定了日子过得是慌还是稳。',
+    '一样是判断力。信息越来越多，答案越来越便宜，知道什么值得相信、什么值得花时间，就变得稀缺。',
+    '另一样是感受力。机器能描述晚霞有多美，却不会在下班的路上停下来，因为今天的云恰好是你喜欢的那种形状；它能写出很像样的情书，却不会在某个人的生日那天，记得对方不吃香菜。',
+  ] },
+  { paras: [
+    '感受力需要时间喂养。你得真的出门，真的淋一次雨，真的和一桌人吃到很晚，真的为一件事难过很久。这些经历不会立刻派上用场，却会在某一天变成你判断的依据、你安慰别人的方式。',
+    '还有一样，是把事情做完的耐心。AI 可以在几秒钟内给你十个方案，但把其中一个真正做出来，仍然需要人一天一天地推进。写下第一行字，拧紧最后一颗螺丝，中间那些没人看见的部分，才是真正属于你的。',
+    '当然，也会有人说：你说得轻巧，可我得先交房租、还贷款、养家。这些现实的重量，不该被任何漂亮话轻轻带过。',
+    '我完全同意。谈论意义，不能以否认生计为前提。一份能养活自己的工作，永远是重要的；在条件允许的范围内，尽量选一份不那么消耗自己的工作，也是值得的努力。',
+    '但我也见过不少人，在解决了温饱之后，反而更迷茫了。因为当「必须做」的事情变少，「想做什么」才真正开始考验一个人。',
+  ] },
+  { paras: [
+    '只是，在谋生之外，最好给自己留一点「不为交换」的东西。可能是周末的一顿早饭，可能是阳台上的几盆花，可能是给孩子讲的一个睡前故事。它们不产生价值，也不解决任何问题，却会在某个疲惫的晚上提醒你：你不只是一个生产者。',
+    '我还想谈谈孤独。过去，人是在群体里确认自己的：家人、单位、邻居、老同学。如今，很多关系被搬到了屏幕上，联系变得更容易，真正的来往却变少了。',
+    '而且我发现，孤独并不等于一个人待着。很多人在热闹的饭桌上、在挤满人的地铁里，也会有同样的感觉：身边的噪音很多，能说上话的人很少。',
+    'AI 可以陪你聊天，而且会越做越好。它记得你说过的话，永远不会不耐烦，也永远不会先挂断。但被理解的感觉，最终来自另一个也会疲惫、也会犯错的人，愿意把时间分给你。',
+    '所以，请珍惜那些还愿意麻烦你的人，也允许自己去麻烦别人。关系就是在这一次次「麻烦」里，慢慢长出厚度的。',
+  ] },
+  { paras: [
+    '关于工作，我猜未来会出现越来越多「一个人加上一堆工具」的组合。过去需要十个人做的事，现在一两个人就能完成。这既是机会，也是考验：当没有人给你派活，你还知道自己该做什么吗？',
+    '我的建议是，尽早找到一件你愿意在没有报酬、没有掌声的情况下，也愿意做上几年的事。它不必宏大，可以很小：修旧物、做木工、研究一段地方史、写一个没人用的小工具。',
+    '这件小事不会保证你成功，但会在风向变来变去的时候，让你知道自己是谁，也让你在失去一份工作的时候，不至于失去全部。',
+    '再说回学习。过去我们学习，是为了掌握一门技能，然后靠它谋生。现在技能本身贬值很快，真正留下来的，是学习的能力和意愿。',
+    '我常常想，如果能把「我必须有用」这个念头放下一点，人会轻松很多，也会更敢去做一些真正有意思的事。毕竟，人不是工具，也不该只按工具的标准被评价。',
+  ] },
+  { paras: [
+    '怎样算会学习？知道遇到问题时去哪里找答案，知道怎样把学到的东西讲给别人听，知道怎样在犯错之后修正自己。至于背下了多少知识点，反而没那么要紧。',
+    '还有一点很重要：允许自己重新当新手。到了三四十岁，很多人最怕的就是「不会」。可是在一个变化越来越快的世界，愿意从零开始，本身就是一种稀缺的能力。',
+    '我也常常提醒自己，不要把「有用」当成衡量一切的标准。读一本闲书，走一段远路，陪朋友说一晚上废话，这些事在账本上都是零，但它们构成了生活本身。就像下雨天站在窗边听一会儿雨，什么也不为。',
+    '一个只问有没有用的人，最后往往会发现，自己也不知道该拿那些「有用」的东西来做什么；反而是那些看起来没用的时刻，撑住了一个人。',
+    '我知道这些话听起来有点奢侈。但恰恰是在效率越来越高的时代，愿意为一件事慢下来，才更能说明你是真的喜欢它。',
+  ] },
+  { paras: [
+    '写到这里，我想起一个很普通的画面。傍晚的小区里，楼下有人在下棋，旁边围着几个看热闹的人；有人牵着狗慢慢走过；有小孩踩着滑板，飞快地从中间穿过去。我每次路过都会多看两眼，也说不清为什么。',
+    '这些事既不高效，也不伟大，更不会被写进任何历史。但我觉得，这大概就是「人应该怎样度过一生」的答案里，很重要的一部分：有事情做，有人爱，也有一点可以慢慢浪费的时间。',
+    '这些东西没有办法考核，也带不来任何收益，可少了它们，日子就只剩下完成任务。所以，到底应该怎样度过一生？如果一定要给一个朴素的建议：多和真实的人见面，多去真实的地方走走，学一门能养活自己的手艺，也留一件毫无用处但真心喜欢的爱好。',
+    '把身体照顾好，把话说清楚，把答应的事做到。遇到值得的人，就把时间给他。不必等到想清楚了再开始，很多答案是在做的过程中慢慢浮出来的。',
+  ] },
+  { paras: [
+    '最后，我想把问题还给提问的人。没有人能替你决定这一生要用来做什么，AI 不能，这本书也不能。你此刻愿意把时间花在哪里，你的一生就正在被用来做什么。',
+    '答案不在远方，就在你今天怎样度过。是认真吃完一顿饭，还是心不在焉地刷完手机；是给很久没联系的朋友打个电话，还是把想做的事再往后拖一天。',
+    '如果非要说有什么是值得早点明白的，那就是：生活不是一道先想清楚再动笔的题，而是一边写一边改的草稿。这些选择小得几乎不会被任何人注意到，但它们加在一起，就是一生。',
+    '愿你在很多年以后回头看的时候，认得出那是自己选的生活。',
+  ] },
+];
+
+const TOTAL = PAGES.length;
+const TURN_EASE = 'cubic-bezier(0.3, 0.7, 0.4, 1)';
+const TAP_MS = 280, MIN_MS = 120, THRESH = 0.3, VEL = 0.4, SLOP = 6, FLICK_V = 0.92;
+
+const state = { cur: 1, speed: 1, reduced: false, busy: false, drag: null, anim: null, last: '' };
+let running = [];
+let seq = 0;
+
+const vp = document.getElementById('vp');
+const statusEl = document.getElementById('status');
+let book = null, bookEls = [], liveEl = null;
+
+/* ============ 小工具 ============ */
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function D(ms) { return Math.max(1, ms / state.speed); }
+function tx(x) { return 'translate3d(' + x + 'px, 0, 0)'; }
+function setX(el, x) { el.style.transform = tx(x); el._x = x; }
+function pg(n) { return bookEls[n - 1]; }
+
+function statusbar() {
+  return `<div class="statusbar" aria-hidden="true">
+    <span class="sb-time">4:25</span>
+    <span class="punch"></span>
+    <span class="sb-right">
+      <svg class="sb-ic" viewBox="0 0 16 11" style="width:15px"><rect x="0" y="7.4" width="2.4" height="3.6" rx=".8"/><rect x="4.2" y="5.2" width="2.4" height="5.8" rx=".8"/><rect x="8.4" y="2.8" width="2.4" height="8.2" rx=".8"/><rect x="12.6" y=".4" width="2.4" height="10.6" rx=".8"/></svg>
+      <svg class="sb-ic" viewBox="0 0 16 12" style="width:15px" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M1.6 4.3a9 9 0 0 1 12.8 0"/><path d="M4.2 7.1a5.2 5.2 0 0 1 7.6 0"/><circle cx="8" cy="10" r="1.25" fill="currentColor" stroke="none"/></svg>
+      <span class="sb-batt">86<svg viewBox="0 0 24 12" fill="none"><rect x=".8" y=".8" width="20" height="10.4" rx="3" stroke="currentColor" stroke-width="1.4" opacity=".55"/><rect x="2.8" y="2.8" width="16" height="6.4" rx="1.4" fill="currentColor"/><path d="M22.4 4.2v3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".55"/></svg></span>
+    </span>
+  </div>`;
+}
+
+function pageHTML(pg, n) {
+  return `<div class="pg-in">${pg.title ? `<h2 class="pg-title">${esc(pg.title)}</h2>` : ''}${pg.paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+    <div class="pg-foot" aria-hidden="true">${n} / ${TOTAL}</div>`;
+}
+
+function shellHTML() {
+  return statusbar() + `<div class="book" id="book" role="region" aria-label="阅读页，左右方向键翻页" tabindex="0">
+    ${PAGES.map((pg, i) => `<article class="pg" data-pg="${i + 1}" aria-label="第 ${i + 1} 页，共 ${TOTAL} 页">${pageHTML(pg, i + 1)}</article>`).join('')}
+  </div>
+  <span class="sr" id="live" aria-live="polite"></span>
+  <div class="gesture" aria-hidden="true"></div>`;
+}
+
+function toast(msg) {
+  vp.querySelectorAll('.toast').forEach(t => t.remove());
+  const d = document.createElement('div');
+  d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg;
+  vp.appendChild(d);
+  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 240); }, 1700);
+}
+
+function idleStatus() {
+  if (!state.last) { statusEl.innerHTML = `现在：<b>第 ${state.cur} / ${TOTAL} 页</b> · 点右侧，或按住向左拖`; return; }
+  statusEl.innerHTML = `现在：<b>第 ${state.cur} / ${TOTAL} 页</b> · 上次：<b>${state.last}</b>`;
+}
+
+/* ============ 动画基础 ============ */
+function run(el, frames, opts) {
+  const a = el.animate(frames, Object.assign({ fill: 'both', easing: TURN_EASE }, opts));
+  running.push(a);
+  return a;
+}
+function cancelRunning() {
+  running.forEach(a => { try { a.cancel(); } catch (e) {} });
+  running = [];
+}
+
+/* 落到静止状态：只留第 n 页，清掉所有位移与层级 */
+function rest(n) {
+  seq++;
+  cancelRunning();
+  state.cur = n; state.busy = false; state.drag = null; state.anim = null;
+  bookEls.forEach((el, i) => {
+    el.classList.toggle('show', i + 1 === n);
+    el.style.transform = ''; el.style.zIndex = ''; el.style.opacity = ''; el._x = 0;
+  });
+  liveEl.textContent = `第 ${n} 页，共 ${TOTAL} 页`;
+  idleStatus();
+}
+
+function edge(dir) {
+  const msg = dir === 1 ? '已经是最后一页' : '已经是第一页';
+  toast(msg);
+  statusEl.innerHTML = `现在：<b>第 ${state.cur} / ${TOTAL} 页</b> · ${msg}，纸页不跟手`;
+}
+
+/* 把进行中的翻页立刻落位（连续翻页 / 点按钮时用） */
+function settleInstant() {
+  if (state.drag) { state.drag = null; rest(state.cur); return; }
+  if (state.busy && state.anim) { rest(state.anim.to); return; }
+  if (state.busy) rest(state.cur);
+}
+
+/* 轻点翻页：一张纸走完整屏，280ms */
+function tapTurn(dir) {
+  if (state.drag) return;
+  if (state.reduced) return fadeTurn(dir);
+  if (state.busy) settleInstant();
+  const to = state.cur + dir;
+  if (to < 1 || to > TOTAL) { edge(dir); return; }
+  const W = book.clientWidth;
+  const id = ++seq;
+  state.busy = true;
+  let moving, target;
+  if (dir === 1) {
+    moving = pg(to);                                   // 新页在旧页上面，从右侧屏外滑入
+    moving.classList.add('show'); moving.style.zIndex = 2;
+    setX(moving, W);
+    target = 0;
+  } else {
+    const under = pg(to);                              // 上一页在下面静止，当前页向右滑走
+    under.classList.add('show'); under.style.zIndex = 1;
+    moving = pg(state.cur);
+    moving.style.zIndex = 2; setX(moving, 0);
+    target = W;
+  }
+  state.anim = { dir, to };
+  state.last = `轻点${dir === 1 ? '右侧' : '左侧'} → ${dir === 1 ? '新页从右盖上来' : '当前页向右滑走'}，${TAP_MS}ms`;
+  statusEl.innerHTML = `第 ${state.cur} → <b>第 ${to} / ${TOTAL} 页</b> · ${dir === 1 ? '新页从右盖上来' : '当前页向右滑走'}，<b>${TAP_MS}ms</b>`;
+  const a = run(moving, [{ transform: tx(moving._x) }, { transform: tx(target) }], { duration: D(TAP_MS) });
+  a.finished.then(() => { if (id === seq) rest(to); }).catch(() => {});
+}
+
+/* 减弱动效：不位移，120ms 淡入 */
+function fadeTurn(dir) {
+  if (state.drag) return;
+  if (state.busy) settleInstant();
+  const to = state.cur + dir;
+  if (to < 1 || to > TOTAL) { edge(dir); return; }
+  const id = ++seq;
+  state.busy = true; state.anim = { dir, to };
+  const moving = pg(to);
+  moving.classList.add('show'); moving.style.zIndex = 2; setX(moving, 0);
+  state.last = `减弱动效 → 第 ${to} 页 120ms 淡入，不位移`;
+  statusEl.innerHTML = `第 ${state.cur} → <b>第 ${to} / ${TOTAL} 页</b> · 减弱动效：<b>120ms</b> 淡入，不位移`;
+  const a = moving.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D(120), easing: 'linear', fill: 'both' });
+  running.push(a);
+  a.finished.then(() => { if (id === seq) rest(to); }).catch(() => {});
+}
+
+/* 快速一划：前 70ms 手指只带了 16%，但速度 0.92dp/ms ≥ 0.4，松手后翻过去 */
+function flickNext() {
+  if (state.drag) return;
+  if (state.reduced) return fadeTurn(1);
+  if (state.busy) settleInstant();
+  const to = state.cur + 1;
+  if (to > TOTAL) { edge(1); return; }
+  const W = book.clientWidth;
+  const p = 0.16, x1 = W * (1 - p);
+  const dur = Math.max(MIN_MS, TAP_MS * (1 - p));
+  const lay = pg(to);
+  lay.classList.add('show'); lay.style.zIndex = 2; setX(lay, W);
+  const id = ++seq;
+  state.busy = true; state.anim = { dir: 1, to };
+  state.last = `快速一划：只拖了 16%，速度 ${FLICK_V}dp/ms → 翻过去，剩余 84% · ${Math.round(dur)}ms`;
+  statusEl.innerHTML = `快速一划 · 拖了 <b>16%</b>，速度 <b>${FLICK_V}dp/ms</b> ≥ 0.4 → 翻过去，剩余 84% → <b>${Math.round(dur)}ms</b>`;
+  const a1 = lay.animate([{ transform: tx(W) }, { transform: tx(x1) }], { duration: D(70), easing: 'linear', fill: 'both' });
+  running.push(a1);
+  a1.finished.then(() => {
+    if (id !== seq) return;
+    const a2 = run(lay, [{ transform: tx(x1) }, { transform: tx(0) }], { duration: D(dur) });
+    a2.finished.then(() => { if (id === seq) rest(to); }).catch(() => {});
+  }).catch(() => {});
+}
+
+/* ============ 拖动 ============ */
+function velocity(d, now) {
+  const s = d.samples, last = s[s.length - 1];
+  if (!last || now - last.t > 90) return 0;          // 停住再松手 = 没有速度
+  const first = s[0], dt = last.t - first.t;
+  if (dt < 8) return 0;
+  return (last.x - first.x) / dt;                     // px/ms，正 = 向右
+}
+
+function dragStatus(d, now) {
+  const W = d.W;
+  const p = d.dir === 1 ? (W - d.x) / W : d.x / W;
+  const vd = d.dir === 1 ? -velocity(d, now) : velocity(d, now);   // 朝翻页方向的速度
+  const commit = p >= THRESH || vd >= VEL;
+  const remain = commit ? 1 - p : p;
+  const dur = Math.max(MIN_MS, TAP_MS * remain);
+  const speedTxt = vd >= VEL && p < THRESH ? `速度 <b>${vd.toFixed(2)}dp/ms</b> ≥ 0.4 → ` : '';
+  statusEl.innerHTML = `拖动 <b>${Math.round(p * 100)}%</b> · ${speedTxt}松手：${commit ? '翻过去' : '退回'}（剩余 ${Math.round(remain * 100)}% · <b>${Math.round(dur)}ms</b>）`;
+}
+
+function onDown(e) {
+  if (state.drag) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (state.busy) settleInstant();
+  const r = book.getBoundingClientRect();
+  state.drag = {
+    id: e.pointerId, x0: e.clientX, y0: e.clientY, W: r.width,
+    locked: false, dir: 0, blocked: false, moved: false, x: 0, dx: 0, layer: null,
+    samples: [{ x: e.clientX, t: performance.now() }],
+  };
+  try { book.setPointerCapture(e.pointerId); } catch (err) {}
+  e.preventDefault();
+}
+
+function onMove(e) {
+  const d = state.drag; if (!d || e.pointerId !== d.id) return;
+  const now = performance.now();
+  const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+  d.dx = dx;
+  d.samples.push({ x: e.clientX, t: now });
+  while (d.samples.length > 2 && now - d.samples[0].t > 100) d.samples.shift();
+
+  if (!d.locked) {
+    if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
+    if (Math.abs(dx) <= Math.abs(dy)) { d.moved = true; return; }     // 竖向手势不接管
+    d.locked = true; d.moved = true;
+    d.dir = dx < 0 ? 1 : -1;
+    if (state.reduced) return;                                        // 减弱动效：不跟手，松手再判断
+    const to = state.cur + d.dir;
+    if (to < 1 || to > TOTAL) { d.blocked = true; edge(d.dir); return; }
+    const W = d.W;
+    if (d.dir === 1) {
+      const lay = pg(to); lay.classList.add('show'); lay.style.zIndex = 2; setX(lay, W);
+      d.layer = lay; d.x = W;
+    } else {
+      const under = pg(to); under.classList.add('show'); under.style.zIndex = 1;
+      const lay = pg(state.cur); lay.style.zIndex = 2; setX(lay, 0);
+      d.layer = lay; d.x = 0;
+    }
+    state.busy = true;
+  }
+  if (d.blocked || state.reduced) return;
+  const W = d.W;
+  const x = d.dir === 1 ? clamp(W + dx, 0, W) : clamp(dx, 0, W);
+  d.x = x;
+  d.layer.style.transform = tx(x);                                    // 左缘 = 手指，1:1
+  dragStatus(d, now);
+}
+
+function onUp(e) {
+  const d = state.drag; if (!d || e.pointerId !== d.id) return;
+  state.drag = null;
+  try { book.releasePointerCapture(e.pointerId); } catch (err) {}
+  const now = performance.now();
+
+  if (!d.locked) {
+    if (e.type === 'pointerup' && !d.moved) {
+      const xl = e.clientX - book.getBoundingClientRect().left;
+      if (xl < d.W / 3) tapTurn(-1);
+      else if (xl > d.W * 2 / 3) tapTurn(1);
+      else toast('中间一格：留给控制栏');
+    }
+    return;
+  }
+  if (d.blocked) { state.busy = false; return; }
+
+  const W = d.W, dir = d.dir;
+  const v = velocity(d, now);
+  const vd = dir === 1 ? -v : v;                                      // 正 = 朝翻页方向
+  const p = state.reduced
+    ? (dir === 1 ? clamp(-d.dx / W, 0, 1) : clamp(d.dx / W, 0, 1))
+    : (dir === 1 ? (W - d.x) / W : d.x / W);
+  const commit = e.type !== 'pointercancel' && (p >= THRESH || vd >= VEL);
+
+  if (state.reduced) {
+    if (commit) fadeTurn(dir);
+    return;
+  }
+
+  const target = commit ? state.cur + dir : state.cur;
+  const from = d.x;
+  const to = dir === 1 ? (commit ? 0 : W) : (commit ? W : 0);
+  const remain = Math.abs(to - from) / W;
+  const dur = Math.max(MIN_MS, TAP_MS * remain);
+  const speedTxt = vd >= VEL && p < THRESH ? `（速度 ${vd.toFixed(2)}dp/ms）` : '';
+  state.last = `拖动 ${Math.round(p * 100)}% 后松手${speedTxt} → ${commit ? '翻过去' : '退回'}，剩余 ${Math.round(remain * 100)}% · ${Math.round(dur)}ms`;
+
+  if (remain < 0.004) { rest(state.cur); return; }
+
+  const id = ++seq;
+  state.busy = true; state.anim = { dir, to: target };
+  statusEl.innerHTML = `松手：<b>${commit ? '翻过去' : '退回'}</b> · 剩余 ${Math.round(remain * 100)}% → <b>${Math.round(dur)}ms</b>`;
+  const a = run(d.layer, [{ transform: tx(from) }, { transform: tx(to) }], { duration: D(dur) });
+  a.finished.then(() => { if (id === seq) rest(target); }).catch(() => {});
+}
+
+/* ============ 交互绑定 ============ */
+vp.innerHTML = shellHTML();
+book = document.getElementById('book');
+bookEls = [...book.querySelectorAll('.pg')];
+liveEl = document.getElementById('live');
+book.addEventListener('pointerdown', onDown);
+book.addEventListener('pointermove', onMove);
+book.addEventListener('pointerup', onUp);
+book.addEventListener('pointercancel', onUp);
+book.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') { e.preventDefault(); if (!state.drag) tapTurn(1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); if (!state.drag) tapTurn(-1); }
+});
+
+document.querySelectorAll('.btn-preview button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (state.drag) return;
+    const v = btn.dataset.demo;
+    if (v === 'next') tapTurn(1);
+    else if (v === 'prev') tapTurn(-1);
+    else if (v === 'flick') flickNext();
+    else if (v === 'first') { settleInstant(); state.last = '回到第 1 页'; rest(1); }
+  });
+});
+
+document.querySelectorAll('.seg-ctl button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.seg-ctl button').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-checked', 'false'); });
+    btn.classList.add('on'); btn.setAttribute('aria-checked', 'true');
+    const v = btn.dataset.speed;
+    if (v === 'reduced') { state.reduced = true; state.speed = 1; }
+    else { state.reduced = false; state.speed = parseFloat(v); }
+  });
+});
+
+document.querySelectorAll('.copy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const el = document.getElementById(btn.dataset.copy);
+    if (!el) return;
+    const text = el.textContent;
+    const done = () => { const old = btn.textContent; btn.textContent = '已复制'; setTimeout(() => { btn.textContent = old; }, 1400); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done);
+    else done();
+  });
+});
+
+/* 小屏缩放手机 */
+function fitPhone() {
+  const card = document.querySelector('.phone-col');
+  const fit = card.querySelector('.phone-fit');
+  const phone = fit.querySelector('.phone');
+  const avail = fit.clientWidth || card.clientWidth;
+  const s = Math.min(1, avail / 370);
+  phone.style.transform = s < 1 ? 'scale(' + s + ')' : 'none';
+  fit.style.height = (810 * s) + 'px';
+}
+window.addEventListener('resize', fitPhone);
+
+rest(1);
+fitPhone();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPhone);
+</script>
+</body>
+</html>
