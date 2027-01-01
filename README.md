@@ -1,41 +1,62 @@
-# 纸页 · zhiye-reader
+# 纸页
 
-纸页是一款 Android 本地文档阅读器，支持 TXT、PDF 和 DOCX。通过书架整理文档，调整阅读外观并保存阅读位置。
+**面向 Android 的本地文档阅读器。**
 
-## 安装
+纸页将手机里的 TXT、PDF 和 DOCX 文档整理成书架，提供分页阅读、纸色调整和阅读进度保存。适合阅读长文章、学习资料和个人笔记。
 
-前往 [GitHub Releases](https://github.com/Cpanoe/Android-Document-Viewer/releases) 下载 APK。支持 Android 6.0 及以上版本。当前提供的是调试签名安装包，适合体验和测试。
+[下载 APK](https://github.com/Cpanoe/Android-Document-Viewer/releases) · [反馈问题](https://github.com/Cpanoe/Android-Document-Viewer/issues)
 
 ## 界面预览
 
-### 书架
+### 书架与分类
 
-![纸页书架](docs/previews/shelf.png)
+| 主页 | 展开书架 |
+| --- | --- |
+| ![书架主页](docs/previews/shelf-home.jpg) | ![展开书架](docs/previews/shelf-expanded.jpg) |
 
-### 阅读页
+书架支持展开、收起和嵌套分类，可拖动文档整理位置。
 
-![纸页阅读页](docs/previews/reader.png)
+### 新建书架
 
-## 功能
+![新建书架](docs/previews/new-shelf.jpg)
 
-- 浏览本地 TXT、PDF、DOCX 文档
-- 创建书架分类，将文档移动到书架
-- 左右滑动或点击页面两侧翻页，点击中间显示阅读控制
-- 调整字号、纸色、翻页效果及底部页码显示和对齐方式
-- 自动保存每篇文档的阅读位置
-- 导入 ZIP 中的文档，或恢复纸页导出的书架备份
-- 导出书架时可选择是否包含阅读进度
+从底部弹层输入名称，实时查看字数和重名提示。
 
-## 使用方法
+### 阅读体验
 
-1. 打开右上角菜单，选择“导入书架”并选择 ZIP，或通过“选择文件夹”访问本地文档。
-2. 点击封面开始阅读，左右滑动翻页。
-3. 点击阅读页面中央打开控制栏，在阅读设置中调整纸色、字号、翻页效果和底部页码。
-4. 在主页菜单选择“导出书架”保存 ZIP 备份。
+| 沉浸阅读 | 阅读工具 |
+| --- | --- |
+| ![沉浸阅读](docs/previews/reading.jpg) | ![阅读工具](docs/previews/reading-controls.jpg) |
+
+点击正文呼出工具栏，查看进度、跳页或打开目录。左右滑动可翻页。
+
+### 阅读设置
+
+![阅读设置](docs/previews/reading-settings.jpg)
+
+可以调整字号、行距、纸色、翻页效果，以及底部页码的显示和对齐方式。
+
+## 主要功能
+
+- TXT、PDF、DOCX 本地阅读
+- 书架分类、嵌套与拖动整理
+- 滑动及覆盖翻页效果
+- 每篇文档独立保存阅读位置
+- ZIP 文档导入和书架备份恢复
+- 导出备份时可选择是否包含阅读进度
+
+## 安装与使用
+
+1. 在 [Releases](https://github.com/Cpanoe/Android-Document-Viewer/releases) 下载 APK，并在 Android 设备上安装。
+2. 打开纸页，通过主页菜单选择本地文件夹，或导入 ZIP。
+3. 点击文档封面开始阅读。点击页面中央打开阅读工具。
+4. 在主页菜单中导出书架备份。
+
+最低支持 Android 6.0。当前发布的 APK 为调试签名包，适合体验和测试。
 
 ## 格式说明
 
-PDF 按原始页面显示。DOCX 支持正文与部分段落样式，复杂排版的还原可能有限。ZIP 导入支持其中的 TXT、PDF 和 DOCX，目录可用于分类。
+PDF 按页面显示。DOCX 支持正文和部分段落样式，复杂排版的还原仍有局限。普通 ZIP 可导入其中的 TXT、PDF、DOCX 文档。
 
 ## 本地构建
 
@@ -45,19 +66,13 @@ PDF 按原始页面显示。DOCX 支持正文与部分段落样式，复杂排�
 .\gradlew.bat :app:assembleDebug
 ```
 
-输出文件位于 `app/build/outputs/apk/debug/app-debug.apk`。
-
-```powershell
-.\gradlew.bat :app:lintDebug
-```
+APK 输出至 `app/build/outputs/apk/debug/app-debug.apk`。
 
 ## 项目结构
 
-- `app/src/main/java/cn/zhiye/reader/` 阅读器、书架备份与本地文档实现
+- `app/src/main/java/cn/zhiye/reader/` 阅读、书架和备份实现
 - `app/src/main/res/` Android 资源
-- `UI/` 界面与动画参考原型
-- `docs/` 项目说明与预览图
+- `UI/` 界面设计原型
+- `docs/` 项目文档与截图
 
-## 发布
-
-版本号采用 `v1.0.0` 等标签。APK 通过 GitHub Release 附件分发，构建产物不纳入 Git。
+欢迎通过 [Issues](https://github.com/Cpanoe/Android-Document-Viewer/issues) 反馈排版、导入或阅读体验问题。
