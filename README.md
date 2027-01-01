@@ -72,7 +72,6 @@ APK 输出至 `app/build/outputs/apk/debug/app-debug.apk`。
 
 - `app/src/main/java/cn/zhiye/reader/` 阅读、书架和备份实现
 - `app/src/main/res/` Android 资源
-- `UI/` 界面设计原型
 - `docs/` 项目文档与截图
 
 欢迎通过 [Issues](https://github.com/Cpanoe/Android-Document-Viewer/issues) 反馈排版、导入或阅读体验问题。

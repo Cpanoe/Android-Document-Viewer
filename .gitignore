@@ -13,3 +13,6 @@ local.properties
 .DS_Store
 Thumbs.db
 captures/
+
+# Local UI prototypes
+/UI/
