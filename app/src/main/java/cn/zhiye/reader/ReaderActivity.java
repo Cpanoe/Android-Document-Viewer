@@ -470,7 +470,11 @@ public class ReaderActivity extends Activity {
             if(prefs().getBoolean("showProgress",true)){
                 FrameLayout track=new FrameLayout(this);track.setBackgroundColor(line());
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(2));lp.topMargin=dp(8);cell.addView(track,lp);
-                if(progress>0){View fill=new View(this);fill.setBackgroundColor(accent());track.addView(fill,new FrameLayout.LayoutParams(Math.max(1,width*progress/100),-1));}
+                if(progress>0){
+                    View fill=new View(this);fill.setBackgroundColor(accent());
+                    track.addView(fill,new FrameLayout.LayoutParams(-1,-1));
+                    fill.setPivotX(0);fill.setScaleX(Math.min(100,progress)/100f);
+                }
                 cell.addView(label(progress==0?"未读":"已读 "+progress+"%",12,muted()));
             }
             if(prefs().getBoolean("showPages",false))cell.addView(label(prefs().getInt("count:"+b.uri,0)+" 页",12,muted()));
@@ -484,11 +488,12 @@ public class ReaderActivity extends Activity {
         View tray=contentView.findViewWithTag("tray:"+name);
         boolean animate=Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled();
         if(open && tray!=null && animate && tray.getHeight()>0){
+            final int full=tray.getHeight();
             android.animation.ValueAnimator a=android.animation.ValueAnimator.ofInt(tray.getHeight(),0);
-            a.setDuration(220);a.setInterpolator(new android.view.animation.PathInterpolator(.4f,0,.2f,1));
+            a.setDuration(240);a.setInterpolator(new android.view.animation.PathInterpolator(.4f,0,.2f,1));
             a.addUpdateListener(v->{android.view.ViewGroup.LayoutParams lp=tray.getLayoutParams();
                 lp.height=(Integer)v.getAnimatedValue();tray.setLayoutParams(lp);
-                tray.setAlpha(Math.min(1f,(Integer)v.getAnimatedValue()/(float)Math.max(1,tray.getHeight())));});
+                tray.setAlpha(Math.min(1f,2f*(Integer)v.getAnimatedValue()/full));});
             a.addListener(new android.animation.AnimatorListenerAdapter(){
                 @Override public void onAnimationEnd(android.animation.Animator animation){
                     prefs().edit().putBoolean("expanded:"+name,false).apply();shelf();
@@ -505,22 +510,17 @@ public class ReaderActivity extends Activity {
                 int full=expanded.getHeight();if(full<=0)return true;
                 android.view.ViewGroup.LayoutParams lp=expanded.getLayoutParams();lp.height=0;expanded.setLayoutParams(lp);
                 android.animation.ValueAnimator a=android.animation.ValueAnimator.ofInt(0,full);
-                a.setDuration(300);a.setInterpolator(new android.view.animation.PathInterpolator(.2f,.8f,.25f,1));
+                a.setDuration(260);a.setInterpolator(new android.view.animation.PathInterpolator(.2f,.8f,.25f,1));
                 a.addUpdateListener(v->{android.view.ViewGroup.LayoutParams p=expanded.getLayoutParams();
-                    p.height=(Integer)v.getAnimatedValue();expanded.setLayoutParams(p);});
+                    int height=(Integer)v.getAnimatedValue();
+                    p.height=height;expanded.setLayoutParams(p);
+                    expanded.setAlpha(Math.min(1f,2f*height/full));});
                 a.addListener(new android.animation.AnimatorListenerAdapter(){
                     @Override public void onAnimationEnd(android.animation.Animator animation){
                         android.view.ViewGroup.LayoutParams p=expanded.getLayoutParams();p.height=-2;expanded.setLayoutParams(p);
                     }
                 });
-                if(expanded instanceof android.view.ViewGroup){
-                    android.view.ViewGroup group=(android.view.ViewGroup)expanded;
-                    for(int i=0;i<group.getChildCount();i++){
-                        View child=group.getChildAt(i);child.setAlpha(0);child.setTranslationY(dp(8));
-                        child.animate().alpha(1).translationY(0).setStartDelay(60+i*30L).setDuration(180)
-                            .setInterpolator(new android.view.animation.PathInterpolator(.2f,.8f,.25f,1)).start();
-                    }
-                }
+                expanded.setAlpha(0f);
                 expanded.post(a::start);return false;
             }
         });
