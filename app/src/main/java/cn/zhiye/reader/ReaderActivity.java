@@ -249,13 +249,15 @@ public class ReaderActivity extends Activity {
     }
     private void shelf() {
         showing=false;closeDocument();controls=null;
+        boolean simple=prefs().getBoolean("simpleMode",true);
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);
         box.setPadding(dp(16),dp(16),dp(16),dp(12));box.setBackgroundColor(papers[theme]);setContentView(box);
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);box.addView(head);
         LinearLayout titles=new LinearLayout(this);titles.setOrientation(1);
         head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
-        TextView brand=serif("纸页 · 书架",21,ink());brand.setTypeface(Typeface.SERIF,Typeface.BOLD);titles.addView(brand);
+        TextView brand=serif(simple?"纸页":"纸页 · 书架",21,ink());brand.setTypeface(Typeface.SERIF,Typeface.BOLD);titles.addView(brand);
         TextView meta=label("",12,muted());titles.addView(meta);
+        if(simple)meta.setVisibility(View.GONE);
         TextView menu=label("⋮",26,ink());menu.setGravity(Gravity.CENTER);menu.setContentDescription("书架菜单");
         head.addView(menu,new LinearLayout.LayoutParams(dp(44),dp(44)));
         menu.setOnClickListener(v->showShelfMenu(menu));
@@ -267,7 +269,7 @@ public class ReaderActivity extends Activity {
         addLocalBooks(books);
         books.sort((a,b)->a.name.compareToIgnoreCase(b.name));
         meta.setText(books.size()+" 本 · "+(tree.isEmpty()?"未选择文件夹":"本地文件夹"));
-        rule(box);
+        if(!simple)rule(box);
         renderShelfItems(box,books);
     }
 
@@ -422,6 +424,8 @@ public class ReaderActivity extends Activity {
     private void attachDrag(View cell,ShelfNode node){
         cell.setTag(node.id);
         cell.setOnLongClickListener(v->{
+            View target=findViewById(android.R.id.content).findViewWithTag("root-drop-target");
+            if(target!=null)target.setVisibility(View.VISIBLE);
             android.content.ClipData data=android.content.ClipData.newPlainText("纸页",node.id);
             View.DragShadowBuilder shadow=new View.DragShadowBuilder(v);
             return v.startDragAndDrop(data,shadow,node.id,0);
@@ -482,12 +486,21 @@ public class ReaderActivity extends Activity {
         }
         attachDrag(cell,node);return cell;
     }
+    private LinearLayout shelfList;
+    private boolean folderAnimating;
+    private void refreshShelfList(){
+        if(shelfList==null)return;
+        shelfList.removeAllViews();
+        renderGroup(shelfList,"",new ArrayList<>(currentNodes),new HashSet<>(),0);
+    }
     private void toggleFolder(String name){
+        if(folderAnimating)return;
         boolean open=prefs().getBoolean("expanded:"+name,false);
         View contentView=findViewById(android.R.id.content);
         View tray=contentView.findViewWithTag("tray:"+name);
         boolean animate=Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled();
         if(open && tray!=null && animate && tray.getHeight()>0){
+            folderAnimating=true;
             final int full=tray.getHeight();
             android.animation.ValueAnimator a=android.animation.ValueAnimator.ofInt(tray.getHeight(),0);
             a.setDuration(240);a.setInterpolator(new android.view.animation.PathInterpolator(.4f,0,.2f,1));
@@ -496,11 +509,12 @@ public class ReaderActivity extends Activity {
                 tray.setAlpha(Math.min(1f,2f*(Integer)v.getAnimatedValue()/full));});
             a.addListener(new android.animation.AnimatorListenerAdapter(){
                 @Override public void onAnimationEnd(android.animation.Animator animation){
-                    prefs().edit().putBoolean("expanded:"+name,false).apply();shelf();
+                    prefs().edit().putBoolean("expanded:"+name,false).apply();
+                    refreshShelfList();folderAnimating=false;
                 }
             });a.start();return;
         }
-        prefs().edit().putBoolean("expanded:"+name,!open).apply();shelf();
+        prefs().edit().putBoolean("expanded:"+name,!open).apply();refreshShelfList();
         if(open || !animate)return;
         View expanded=findViewById(android.R.id.content).findViewWithTag("tray:"+name);
         if(expanded==null)return;
@@ -508,6 +522,7 @@ public class ReaderActivity extends Activity {
             @Override public boolean onPreDraw(){
                 if(expanded.getViewTreeObserver().isAlive())expanded.getViewTreeObserver().removeOnPreDrawListener(this);
                 int full=expanded.getHeight();if(full<=0)return true;
+                folderAnimating=true;
                 android.view.ViewGroup.LayoutParams lp=expanded.getLayoutParams();lp.height=0;expanded.setLayoutParams(lp);
                 android.animation.ValueAnimator a=android.animation.ValueAnimator.ofInt(0,full);
                 a.setDuration(260);a.setInterpolator(new android.view.animation.PathInterpolator(.2f,.8f,.25f,1));
@@ -518,6 +533,7 @@ public class ReaderActivity extends Activity {
                 a.addListener(new android.animation.AnimatorListenerAdapter(){
                     @Override public void onAnimationEnd(android.animation.Animator animation){
                         android.view.ViewGroup.LayoutParams p=expanded.getLayoutParams();p.height=-2;expanded.setLayoutParams(p);
+                        folderAnimating=false;
                     }
                 });
                 expanded.setAlpha(0f);
@@ -559,15 +575,20 @@ public class ReaderActivity extends Activity {
     }
     private void renderShelfItems(LinearLayout box,ArrayList<Book> books){
         TextView rootTarget=label("全部文档 · 拖到这里移回主页",13,muted());
+        rootTarget.setTag("root-drop-target");
         rootTarget.setGravity(Gravity.CENTER_VERTICAL);box.addView(rootTarget,new LinearLayout.LayoutParams(-1,dp(38)));
+        if(prefs().getBoolean("simpleMode",true))rootTarget.setVisibility(View.GONE);
         rootTarget.setOnDragListener((v,e)->{
+            if(e.getAction()==android.view.DragEvent.ACTION_DRAG_ENDED && prefs().getBoolean("simpleMode",true)){
+                v.setVisibility(View.GONE);return true;
+            }
             if(e.getAction()==android.view.DragEvent.ACTION_DRAG_STARTED)return e.getLocalState() instanceof String;
             if(e.getAction()==android.view.DragEvent.ACTION_DROP && e.getLocalState() instanceof String){
                 String source=(String)e.getLocalState();v.post(()->placeNode(source,"",true,false));return true;
             }return true;
         });
         ScrollView scroll=new ScrollView(this);box.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);
+        LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);shelfList=list;
         ArrayList<ShelfNode> all=new ArrayList<>();
         for(String name:shelfNames())all.add(new ShelfNode("f:"+name,name,null));
         for(Book b:books)all.add(new ShelfNode("b:"+b.uri,b.name,b));
@@ -581,6 +602,9 @@ public class ReaderActivity extends Activity {
     private void homeSettings(){
         LinearLayout body=panelBody();
         Dialog d=sheet("主页设置",body);
+        Switch simple=new Switch(this);simple.setText("简洁模式");simple.setTextColor(ink());
+        simple.setChecked(prefs().getBoolean("simpleMode",true));body.addView(simple);
+        simple.setOnCheckedChangeListener((v,on)->prefs().edit().putBoolean("simpleMode",on).apply());
         Switch progress=new Switch(this);progress.setText("显示阅读进度");progress.setTextColor(ink());
         progress.setChecked(prefs().getBoolean("showProgress",true));body.addView(progress);
         Switch pages=new Switch(this);pages.setText("显示总页数");pages.setTextColor(ink());

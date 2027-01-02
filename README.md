@@ -36,6 +36,12 @@
 
 可以调整字号、行距、纸色、翻页效果，以及底部页码的显示和对齐方式。
 
+## 简洁模式
+
+主页默认开启简洁模式，隐藏书架标题后缀、文档数量和拖放提示。可在主页设置中关闭，恢复完整信息。
+
+![简洁模式主页](docs/previews/simple-mode.png)
+
 ## 主要功能
 
 - TXT、PDF、DOCX 本地阅读
@@ -75,3 +81,4 @@ APK 输出至 `app/build/outputs/apk/debug/app-debug.apk`。
 - `docs/` 项目文档与截图
 
 欢迎通过 [Issues](https://github.com/Cpanoe/Android-Document-Viewer/issues) 反馈排版、导入或阅读体验问题。
+
